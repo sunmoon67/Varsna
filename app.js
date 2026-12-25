@@ -1451,7 +1451,57 @@
           document.querySelectorAll(".expr-row").forEach((el) => el.classList.toggle("focused", el.dataset.id === item.id));
         };
 
+        input.onblur = () => {
+          setTimeout(() => hideAutocomplete(), 120);
+        };
+
         input.oninput = () => {
+          // ── Desmos-style Instant Row Conversions (table, note, folder) ──
+          const rawTrim = input.value.trim().toLowerCase();
+          if (rawTrim === "table" || rawTrim === "note" || rawTrim === "folder") {
+            pushUndo();
+            const idx = items.findIndex((x) => x.id === item.id);
+            const replacement = makeItem({ type: rawTrim, folderId: item.folderId });
+            items[idx] = replacement;
+            focusedItemId = replacement.id;
+            hideAutocomplete();
+            recomputeAll();
+            renderExpressionList();
+            requestDraw();
+            saveToStorage();
+            return;
+          }
+
+          // ── Safe Instant Math Symbol Auto-Replace ───────────────────────
+          let val = input.value;
+          let caret = input.selectionStart ?? val.length;
+          const before = val.slice(0, caret);
+          const after = val.slice(caret);
+          const replacements = [
+            [/<=$/, "≤"],
+            [/>=$/, "≥"],
+            [/!=$/, "≠"],
+            [/(^|[^a-zA-Z])pi$/, "$1π"],
+            [/(^|[^a-zA-Z])theta$/, "$1θ"],
+            [/(^|[^a-zA-Z])tau$/, "$1τ"],
+            [/(^|[^a-zA-Z])inf$/, "$1∞"],
+            [/\bsqrt\($/, "√("],
+            [/\bint\($/, "∫("],
+            [/\bsum\($/, "∑("],
+            [/\bprod\($/, "∏("],
+          ];
+          let nextBefore = before;
+          for (const [re, rep] of replacements) {
+            if (re.test(nextBefore)) {
+              nextBefore = nextBefore.replace(re, rep);
+              break;
+            }
+          }
+          if (nextBefore !== before) {
+            input.value = nextBefore + after;
+            input.setSelectionRange(nextBefore.length, nextBefore.length);
+          }
+
           const hadSlider = Boolean(item.slider);
           item.expr = input.value;
           recomputeAll();
@@ -1470,11 +1520,35 @@
             updateAllMeta();
             syncSliderValues(item.id);
           }
+          updateAutocomplete(input, item);
           requestDraw();
           saveToStorage();
         };
 
         input.onkeydown = (e) => {
+          if (acVisible && acItems.length > 0) {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              acIndex = (acIndex + 1) % acItems.length;
+              renderAutocompleteList();
+              return;
+            }
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              acIndex = (acIndex - 1 + acItems.length) % acItems.length;
+              renderAutocompleteList();
+              return;
+            }
+            if (e.key === "Tab") {
+              e.preventDefault();
+              applyAutocomplete(acItems[acIndex], input, item);
+              return;
+            }
+            if (e.key === "Escape") {
+              hideAutocomplete();
+              return;
+            }
+          }
           if (e.key === "Enter") {
             e.preventDefault();
             pushUndo();
@@ -1787,7 +1861,169 @@
     pop.classList.remove("hidden");
   }
 
-  // ── Iconic Desmos 3-Column Bottom Keypad & Categorized Functions Menu ────
+  // ── Desmos-Style Smart Autocomplete Popup ────────────────────────────────
+  const AUTOCOMPLETE_ENTRIES = [
+    { key: "int", insert: "∫(", desc: "Integral ∫(expr, a, b)" },
+    { key: "sum", insert: "∑(k=1, 10, ", desc: "Summation ∑" },
+    { key: "prod", insert: "∏(k=1, 5, ", desc: "Product ∏" },
+    { key: "deriv", insert: "deriv(", desc: "Derivative d/dx" },
+    { key: "sqrt", insert: "√(", desc: "Square root" },
+    { key: "cbrt", insert: "cbrt(", desc: "Cube root" },
+    { key: "table", action: "table", desc: "Insert interactive Table" },
+    { key: "note", action: "note", desc: "Insert Note" },
+    { key: "folder", action: "folder", desc: "Insert Folder" },
+    { key: "pi", insert: "π", desc: "3.14159…" },
+    { key: "theta", insert: "θ", desc: "Polar angle θ" },
+    { key: "tau", insert: "τ", desc: "2π" },
+    { key: "inf", insert: "∞", desc: "Infinity ∞" },
+    { key: "sin", insert: "sin(", desc: "Sine" },
+    { key: "cos", insert: "cos(", desc: "Cosine" },
+    { key: "tan", insert: "tan(", desc: "Tangent" },
+    { key: "csc", insert: "csc(", desc: "Cosecant" },
+    { key: "sec", insert: "sec(", desc: "Secant" },
+    { key: "cot", insert: "cot(", desc: "Cotangent" },
+    { key: "asin", insert: "sin⁻¹(", desc: "Inverse sine" },
+    { key: "acos", insert: "cos⁻¹(", desc: "Inverse cosine" },
+    { key: "atan", insert: "tan⁻¹(", desc: "Inverse tangent" },
+    { key: "sinh", insert: "sinh(", desc: "Hyperbolic sine" },
+    { key: "cosh", insert: "cosh(", desc: "Hyperbolic cosine" },
+    { key: "tanh", insert: "tanh(", desc: "Hyperbolic tangent" },
+    { key: "ln", insert: "ln(", desc: "Natural log" },
+    { key: "log", insert: "log(", desc: "Log base 10 / log(x, b)" },
+    { key: "exp", insert: "exp(", desc: "eˣ" },
+    { key: "abs", insert: "|", desc: "Absolute value" },
+    { key: "histogram", insert: "histogram(", desc: "Histogram chart" },
+    { key: "boxplot", insert: "boxplot(", desc: "Box & whisker plot" },
+    { key: "dotplot", insert: "dotplot(", desc: "Dot plot" },
+    { key: "normaldist", insert: "normaldist(0, 1, -1, 1)", desc: "Normal distribution" },
+    { key: "normalcdf", insert: "normalcdf(", desc: "Normal CDF" },
+    { key: "normalpdf", insert: "normalpdf(", desc: "Normal PDF" },
+    { key: "invnorm", insert: "invnorm(", desc: "Inverse normal" },
+    { key: "tdist", insert: "tdist(10, -2, 2)", desc: "Student t-distribution" },
+    { key: "binomialdist", insert: "binomialdist(10, 0.5, 4, 7)", desc: "Binomial distribution" },
+    { key: "poissondist", insert: "poissondist(4, 2, 6)", desc: "Poisson distribution" },
+    { key: "uniformdist", insert: "uniformdist(0, 10, 2, 6)", desc: "Uniform distribution" },
+    { key: "chi2dist", insert: "chi2dist(4, 0, 9.49)", desc: "Chi-square distribution" },
+    { key: "expdist", insert: "expdist(1, 0, 2)", desc: "Exponential distribution" },
+    { key: "mean", insert: "mean(", desc: "Mean / average" },
+    { key: "median", insert: "median(", desc: "Median" },
+    { key: "stdev", insert: "stdev(", desc: "Sample stdev (s)" },
+    { key: "corr", insert: "corr(", desc: "Correlation r" },
+    { key: "iqr", insert: "iqr(", desc: "Interquartile range" },
+    { key: "ztest", insert: "ztest(", desc: "1-Sample z-Test" },
+    { key: "ttest", insert: "ttest(", desc: "1-Sample t-Test" },
+    { key: "zinterval", insert: "zinterval(", desc: "z Confidence Interval" },
+    { key: "tinterval", insert: "tinterval(", desc: "t Confidence Interval" },
+    { key: "chi2gof", insert: "chi2gof(", desc: "χ² Goodness of Fit" },
+    { key: "matrix", insert: "[[1, 2], [3, 4]]", desc: "Matrix" },
+    { key: "det", insert: "det(", desc: "Determinant" },
+    { key: "inv", insert: "inv(", desc: "Matrix inverse" },
+    { key: "rref", insert: "rref(", desc: "Reduced row echelon" },
+    { key: "transpose", insert: "transpose(", desc: "Transpose Aᵀ" },
+    { key: "gcd", insert: "gcd(", desc: "Greatest common divisor" },
+    { key: "lcm", insert: "lcm(", desc: "Least common multiple" },
+    { key: "isprime", insert: "isprime(", desc: "Primality check" },
+    { key: "primefactors", insert: "primefactors(", desc: "Prime factorization" },
+    { key: "distance", insert: "distance(", desc: "Distance between points" },
+    { key: "midpoint", insert: "midpoint(", desc: "Midpoint" },
+    { key: "polygon", insert: "polygon(", desc: "Shaded polygon" },
+    { key: "circle", insert: "circle((0,0), 3)", desc: "Circle shape" },
+    { key: "vector", insert: "vector((0,0), (3,2))", desc: "Vector arrow" },
+    { key: "regression", insert: "y1 ~ m*x1 + b", desc: "Linear regression" },
+  ];
+
+  let acEl = null;
+  let acVisible = false;
+  let acItems = [];
+  let acIndex = 0;
+  let acTarget = null; // { input, item, start, end }
+
+  function ensureAcEl() {
+    if (!acEl) {
+      acEl = document.createElement("div");
+      acEl.className = "autocomplete-pop hidden";
+      document.body.appendChild(acEl);
+    }
+    return acEl;
+  }
+
+  function hideAutocomplete() {
+    acVisible = false;
+    acItems = [];
+    if (acEl) acEl.classList.add("hidden");
+  }
+
+  function renderAutocompleteList() {
+    const el = ensureAcEl();
+    el.innerHTML = "";
+    acItems.forEach((entry, idx) => {
+      const b = document.createElement("button");
+      b.className = "ac-item" + (idx === acIndex ? " selected" : "");
+      b.innerHTML = `<span class="ac-key">${entry.key}</span><span class="ac-desc">${entry.desc}</span>`;
+      b.onmousedown = (e) => e.preventDefault();
+      b.onclick = () => {
+        if (acTarget) applyAutocomplete(entry, acTarget.input, acTarget.item);
+      };
+      el.appendChild(b);
+    });
+  }
+
+  function applyAutocomplete(entry, input, item) {
+    if (entry.action) {
+      pushUndo();
+      const idx = items.findIndex((x) => x.id === item.id);
+      const created = makeItem({ type: entry.action, folderId: item.folderId });
+      items[idx] = created;
+      focusedItemId = created.id;
+      hideAutocomplete();
+      recomputeAll();
+      renderExpressionList();
+      requestDraw();
+      saveToStorage();
+      return;
+    }
+    const start = acTarget ? acTarget.start : input.selectionStart;
+    const end = acTarget ? acTarget.end : input.selectionEnd;
+    input.value = input.value.slice(0, start) + entry.insert + input.value.slice(end);
+    const caret = start + entry.insert.length;
+    input.setSelectionRange(caret, caret);
+    hideAutocomplete();
+    input.focus();
+    item.expr = input.value;
+    recomputeAll();
+    updateAllMeta();
+    requestDraw();
+    saveToStorage();
+  }
+
+  function updateAutocomplete(input, item) {
+    const caret = input.selectionStart ?? input.value.length;
+    const before = input.value.slice(0, caret);
+    const m = /([a-zA-Z]{2,})$/.exec(before);
+    if (!m) { hideAutocomplete(); return; }
+    const word = m[1].toLowerCase();
+    const matches = AUTOCOMPLETE_ENTRIES
+      .filter((e) => e.key.startsWith(word) && e.key !== word)
+      .slice(0, 6);
+    if (!matches.length) {
+      const exact = AUTOCOMPLETE_ENTRIES.find((e) => e.key === word);
+      if (!exact) { hideAutocomplete(); return; }
+      acItems = [exact];
+    } else {
+      acItems = matches;
+    }
+    acIndex = 0;
+    acTarget = { input, item, start: caret - m[1].length, end: caret };
+    const el = ensureAcEl();
+    const rect = input.getBoundingClientRect();
+    el.style.left = `${Math.min(window.innerWidth - 260, rect.left)}px`;
+    el.style.top = `${Math.min(window.innerHeight - 220, rect.bottom + 4)}px`;
+    renderAutocompleteList();
+    el.classList.remove("hidden");
+    acVisible = true;
+  }
+
+  // ── Keypad ───────────────────────────────────────────────────────────────
   const DESMOS_LEFT_KEYS = [
     { label: "x", ins: "x" }, { label: "y", ins: "y" }, { label: "a²", ins: "^2" }, { label: "aᵇ", ins: "^" },
     { label: "(", ins: "(" }, { label: ")", ins: ")" }, { label: "<", ins: "<" }, { label: ">", ins: ">" },

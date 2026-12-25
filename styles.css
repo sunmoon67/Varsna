@@ -481,6 +481,53 @@ html, body {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
+/* ── Smart Typing Autocomplete Popup ────────────────────────────────────── */
+.autocomplete-pop {
+  position: fixed;
+  z-index: 120;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  min-width: 230px;
+  max-width: 320px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ac-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 11px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  font-size: 13px;
+}
+
+.ac-item:hover,
+.ac-item.selected {
+  background: var(--expr-focus);
+  color: #2f72dc;
+}
+
+.ac-key {
+  font-family: "Cambria Math", Georgia, serif;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.ac-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
 .expr-result {
   font-size: 12px;
   font-weight: 600;
