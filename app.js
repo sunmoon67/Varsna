@@ -272,15 +272,22 @@
   }
 
   function activateLockdown(cfg, fromRefresh = false) {
-    Object.assign(lockdown, cfg, {
-      active: true,
-      startTime: cfg.startTime || Date.now(),
-      focusLostCount: cfg.focusLostCount || 0,
-    });
+    const mode = cfg.mode === "teacher" ? "teacher" : "standalone";
+    lockdown.active = true;
+    lockdown.mode = mode;
+    lockdown.studentName = String(cfg.studentName || "Student");
+    lockdown.studentId = mode === "teacher" ? String(cfg.studentId || "") : "";
+    lockdown.localPin = mode === "standalone" ? String(cfg.localPin || "").trim() : "";
+    lockdown.serverUrl = mode === "teacher" ? String(cfg.serverUrl || location.origin).replace(/\/+$/, "") : "";
+    lockdown.joinCode = mode === "teacher" ? String(cfg.joinCode || "") : "";
+    lockdown.startTime = cfg.startTime || Date.now();
+    lockdown.focusLostCount = cfg.focusLostCount || 0;
+    lockdown.restrictions = Object.assign({ regression: false, calculus: false, dist: false }, cfg.restrictions || {});
+
     $("lockdown-banner").classList.remove("hidden");
     $("lock-student-label").textContent = lockdown.studentName ? `• ${lockdown.studentName}` : "";
     $("lock-warnings").textContent = lockdown.focusLostCount > 0 ? `Violations: ${lockdown.focusLostCount}` : "";
-    $("lock-conn").textContent = lockdown.mode === "teacher" ? "Connecting…" : "Local PIN";
+    $("lock-conn").textContent = lockdown.mode === "teacher" ? "Connecting…" : "Local PIN (Offline)";
     document.querySelector(".topbar").style.visibility = "hidden";
     $("lock-timer").textContent = formatElapsed(Date.now() - lockdown.startTime);
     persistStudentLockdown();
@@ -535,28 +542,33 @@
   $("btn-unlock-confirm").onclick = async () => {
     const code = $("unlock-code-input").value.trim();
     if (!code) { $("unlock-error").textContent = "Enter the unlock code."; return; }
-    if (lockdown.mode === "standalone") {
-      if (code === lockdown.localPin) {
+    if (lockdown.mode === "standalone" || !lockdown.serverUrl || !lockdown.studentId) {
+      if (lockdown.localPin && code === String(lockdown.localPin).trim()) {
         deactivateLockdown();
       } else {
-        $("unlock-error").textContent = "Incorrect unlock code.";
+        $("unlock-error").textContent = "Incorrect Local PIN.";
       }
-    } else {
-      try {
-        const res = await fetch(`${lockdown.serverUrl}/api/verify-unlock`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ joinCode: lockdown.joinCode, studentId: lockdown.studentId, unlockCode: code }),
-        });
-        const data = await res.json();
-        if (data.ok) {
-          deactivateLockdown();
-        } else {
-          $("unlock-error").textContent = data.error || "Incorrect teacher unlock code.";
-        }
-      } catch (_) {
-        $("unlock-error").textContent = "Could not reach teacher server.";
+      return;
+    }
+    try {
+      const res = await fetch(`${lockdown.serverUrl}/api/verify-unlock`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ joinCode: lockdown.joinCode, studentId: lockdown.studentId, unlockCode: code }),
+      });
+      if (res.status === 404) {
+        // Teacher session expired or server restarted — don't trap the student forever.
+        deactivateLockdown();
+        return;
       }
+      const data = await res.json();
+      if (data.ok) {
+        deactivateLockdown();
+      } else {
+        $("unlock-error").textContent = data.error || "Incorrect teacher unlock code.";
+      }
+    } catch (_) {
+      $("unlock-error").textContent = "Cannot reach teacher server right now. Reconnect to Wi-Fi and try again.";
     }
   };
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "varsna-v7";
+const CACHE_NAME = "varsna-v8";
 const ASSETS = [
   "/",
   "/portal.html",
@@ -27,24 +27,27 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// Network-first with offline fallback: always serves fresh updates when online,
+// while still working 100% offline from cache!
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  // Never cache live teacher/student API requests or the teacher dashboard.
-  if (url.pathname.startsWith("/api/") || url.pathname === "/teacher" || url.pathname === "/health") {
+  if (
+    event.request.method !== "GET" ||
+    url.pathname.startsWith("/api/") ||
+    url.pathname === "/teacher" ||
+    url.pathname === "/health"
+  ) {
     return;
   }
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fetchPromise = fetch(event.request)
-        .then((res) => {
-          if (res && res.ok && event.request.method === "GET") {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || fetchPromise;
-    })
+    fetch(event.request)
+      .then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(event.request))
   );
 });

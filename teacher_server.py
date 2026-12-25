@@ -184,9 +184,12 @@ class TeacherHandler(BaseHTTPRequestHandler):
             return
         ctype, _ = mimetypes.guess_type(str(target))
         data = target.read_bytes()
+        # Always send Cache-Control: no-cache for HTML/JS/CSS so updates appear immediately.
         self.send_response(200)
         self.send_header("Content-Type", ctype or "application/octet-stream")
         self.send_header("Content-Length", str(len(data)))
+        if target.suffix in (".html", ".js", ".css") or target.name == "sw.js":
+            self.send_header("Cache-Control", "no-cache, must-revalidate")
         self._send_cors()
         self.end_headers()
         self.wfile.write(data)
