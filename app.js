@@ -202,7 +202,8 @@
   let animRaf = null;
   let lastAnimTime = 0;
 
-  // ── Test Lockdown State ──────────────────────────────────────────────────
+  // ── Test Lockdown State (persisted across page refreshes!) ───────────────
+  const STUDENT_LOCK_KEY = "offlinegraph_student_session_v1";
   const lockdown = {
     active: false,
     mode: "standalone", // "standalone" | "teacher"
@@ -218,12 +219,49 @@
     heartbeatHandle: null,
   };
 
-  function postNativeLockdown(locked) {
+  function persistStudentLockdown() {
     try {
-      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.lockdown) {
-        window.webkit.messageHandlers.lockdown.postMessage({ locked: Boolean(locked) });
+      if (!lockdown.active) {
+        localStorage.removeItem(STUDENT_LOCK_KEY);
+        return;
       }
+      localStorage.setItem(STUDENT_LOCK_KEY, JSON.stringify({
+        active: true,
+        mode: lockdown.mode,
+        studentName: lockdown.studentName,
+        studentId: lockdown.studentId,
+        localPin: lockdown.localPin,
+        serverUrl: lockdown.serverUrl,
+        joinCode: lockdown.joinCode,
+        startTime: lockdown.startTime,
+        focusLostCount: lockdown.focusLostCount,
+        restrictions: lockdown.restrictions,
+        hasEntered: true,
+      }));
     } catch (_) {}
+  }
+
+  function showLockShield(title, msg) {
+    if (!lockdown.active) return;
+    $("shield-title").textContent = title;
+    $("shield-msg").textContent = msg;
+    $("shield-count").textContent = `Violations recorded: ${lockdown.focusLostCount}`;
+    $("lockdown-shield").classList.remove("hidden");
+  }
+
+  function hideLockShield() {
+    $("lockdown-shield").classList.add("hidden");
+  }
+
+  async function enterBrowserFullscreen() {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      try {
+        await document.documentElement.requestFullscreen();
+      } catch (_) {}
+    }
+    if (navigator.keyboard && navigator.keyboard.lock) {
+      try { await navigator.keyboard.lock(["Escape"]); } catch (_) {}
+    }
   }
 
   function formatElapsed(ms) {
@@ -233,30 +271,40 @@
     return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
   }
 
-  function activateLockdown(cfg) {
+  function activateLockdown(cfg, fromRefresh = false) {
     Object.assign(lockdown, cfg, {
       active: true,
-      startTime: Date.now(),
-      focusLostCount: 0,
+      startTime: cfg.startTime || Date.now(),
+      focusLostCount: cfg.focusLostCount || 0,
     });
     $("lockdown-banner").classList.remove("hidden");
     $("lock-student-label").textContent = lockdown.studentName ? `• ${lockdown.studentName}` : "";
-    $("lock-warnings").textContent = "";
+    $("lock-warnings").textContent = lockdown.focusLostCount > 0 ? `Violations: ${lockdown.focusLostCount}` : "";
     $("lock-conn").textContent = lockdown.mode === "teacher" ? "Connecting…" : "Local PIN";
     document.querySelector(".topbar").style.visibility = "hidden";
-    postNativeLockdown(true);
+    $("lock-timer").textContent = formatElapsed(Date.now() - lockdown.startTime);
+    persistStudentLockdown();
 
-    // Enter browser fullscreen when running on web (/student)
-    if (!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.lockdown)) {
-      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      }
-    }
-
-    // Clear previous work if starting fresh? Keep canvas clean or keep student work; just recompute restrictions.
     recomputeAll();
     renderExpressionList();
     requestDraw();
+
+    if (fromRefresh) {
+      showLockShield(
+        "Test Lockdown Active",
+        "Your session was restored. Click below to enter fullscreen and continue your test."
+      );
+      if (lockdown.mode === "teacher") sendHeartbeat("Refreshed / Re-entered");
+    } else {
+      enterBrowserFullscreen().then(() => {
+        if (!document.fullscreenElement) {
+          showLockShield(
+            "Enter Fullscreen to Start",
+            "Click below to lock into fullscreen mode and begin your test."
+          );
+        }
+      });
+    }
 
     if (lockdown.timerHandle) clearInterval(lockdown.timerHandle);
     lockdown.timerHandle = setInterval(() => {
@@ -264,9 +312,9 @@
     }, 1000);
 
     if (lockdown.mode === "teacher") {
-      sendHeartbeat();
+      sendHeartbeat(fromRefresh ? "Refreshed page" : "Joined test");
       if (lockdown.heartbeatHandle) clearInterval(lockdown.heartbeatHandle);
-      lockdown.heartbeatHandle = setInterval(sendHeartbeat, 3000);
+      lockdown.heartbeatHandle = setInterval(() => sendHeartbeat(), 2500);
     }
   }
 
@@ -280,12 +328,16 @@
     }
     lockdown.active = false;
     lockdown.restrictions = { regression: false, calculus: false, dist: false };
+    persistStudentLockdown();
     if (lockdown.timerHandle) { clearInterval(lockdown.timerHandle); lockdown.timerHandle = null; }
     if (lockdown.heartbeatHandle) { clearInterval(lockdown.heartbeatHandle); lockdown.heartbeatHandle = null; }
     $("lockdown-banner").classList.add("hidden");
     $("unlock-modal").classList.add("hidden");
+    hideLockShield();
     document.querySelector(".topbar").style.visibility = "visible";
-    postNativeLockdown(false);
+    if (navigator.keyboard && navigator.keyboard.unlock) {
+      try { navigator.keyboard.unlock(); } catch (_) {}
+    }
     if (document.fullscreenElement && document.exitFullscreen) {
       document.exitFullscreen().catch(() => {});
     }
@@ -294,22 +346,28 @@
     requestDraw();
   }
 
-  async function sendHeartbeat() {
+  async function sendHeartbeat(eventLabel = "") {
     if (!lockdown.active || lockdown.mode !== "teacher") return;
     try {
       const exprCount = items.filter((it) => it.type === "expr" && it.expr.trim()).length;
+      const payload = {
+        studentId: lockdown.studentId,
+        joinCode: lockdown.joinCode,
+        name: lockdown.studentName,
+        exprCount,
+        focusLost: lockdown.focusLostCount,
+        focused: document.hasFocus() && !document.hidden,
+      };
+      if (eventLabel) payload.event = eventLabel;
       const res = await fetch(`${lockdown.serverUrl}/api/heartbeat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          studentId: lockdown.studentId,
-          joinCode: lockdown.joinCode,
-          name: lockdown.studentName,
-          exprCount,
-          focusLost: lockdown.focusLostCount,
-          focused: document.hasFocus(),
-        }),
+        body: JSON.stringify(payload),
       });
+      if (res.status === 404) {
+        $("lock-conn").textContent = "○ Session ended on server";
+        return;
+      }
       const data = await res.json();
       $("lock-conn").textContent = "● Connected";
       if (data.message) {
@@ -323,18 +381,69 @@
     }
   }
 
+  function recordViolation(reason, title, msg) {
+    if (!lockdown.active) return;
+    lockdown.focusLostCount++;
+    $("lock-warnings").textContent = `Violations: ${lockdown.focusLostCount}`;
+    persistStudentLockdown();
+    showLockShield(title, msg);
+    if (lockdown.mode === "teacher") sendHeartbeat(reason);
+  }
+
   window.addEventListener("beforeunload", (e) => {
     if (!lockdown.active) return;
+    persistStudentLockdown();
     e.preventDefault();
     e.returnValue = "Test Lockdown Mode is active. Teacher unlock code required.";
   });
 
+  window.addEventListener("contextmenu", (e) => {
+    if (lockdown.active) e.preventDefault();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (!lockdown.active) return;
+    const isReload = (e.key === "F5") || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "r");
+    if (isReload) {
+      e.preventDefault();
+      recordViolation("Tried to refresh", "Refresh Blocked", "Refreshing is disabled during Test Lockdown Mode. Your teacher has been notified.");
+    }
+  }, true);
+
+  document.addEventListener("fullscreenchange", () => {
+    if (!lockdown.active) return;
+    if (!document.fullscreenElement) {
+      recordViolation("Exited fullscreen", "Fullscreen Exited!", "You left fullscreen mode during the test. Your teacher has been notified.");
+    } else if (document.hasFocus()) {
+      hideLockShield();
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!lockdown.active) return;
+    if (document.hidden) {
+      recordViolation("Switched tab", "Tab Switch Detected!", "Switching tabs or windows is not allowed during the test. Your teacher has been notified.");
+    }
+  });
+
   window.addEventListener("blur", () => {
     if (!lockdown.active) return;
-    lockdown.focusLostCount++;
-    $("lock-warnings").textContent = `Focus lost: ${lockdown.focusLostCount}`;
-    if (lockdown.mode === "teacher") sendHeartbeat();
+    // Ignore blur caused by opening alert/confirm dialogs
+    if (!$("unlock-modal").classList.contains("hidden")) return;
+    recordViolation("Left window", "Focus Lost!", "You clicked outside the test window. Your teacher has been notified.");
   });
+
+  $("btn-shield-resume").onclick = async () => {
+    await enterBrowserFullscreen();
+    hideLockShield();
+    if (lockdown.mode === "teacher") sendHeartbeat("Returned to test");
+  };
+  $("btn-shield-unlock").onclick = () => {
+    $("unlock-error").textContent = "";
+    $("unlock-code-input").value = "";
+    $("unlock-modal").classList.remove("hidden");
+    $("unlock-code-input").focus();
+  };
 
   // Expose check for native macOS app close/quit interception
   window.__offlineGraphIsLocked = () => lockdown.active;
@@ -2070,4 +2179,16 @@
     undoStack.length = 0;
   }
   updateUndoRedoButtons();
+
+  // Restore active student Test Lockdown Mode immediately across page refreshes!
+  try {
+    const savedLock = JSON.parse(localStorage.getItem(STUDENT_LOCK_KEY) || "null");
+    if (savedLock && savedLock.active && (savedLock.localPin || (savedLock.studentId && savedLock.joinCode))) {
+      const isRefresh = Boolean(savedLock.hasEntered);
+      if (isRefresh && savedLock.mode === "teacher" && savedLock.studentId) {
+        savedLock.focusLostCount = (savedLock.focusLostCount || 0) + 1;
+      }
+      activateLockdown(savedLock, isRefresh);
+    }
+  } catch (_) {}
 })();

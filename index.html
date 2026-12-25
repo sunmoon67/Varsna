@@ -18,6 +18,7 @@
             <path d="M2 16 C6 6, 10 20, 14 9 C16 4, 19 10, 22 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
           </svg>
         </div>
+        <a href="/" class="top-btn" style="text-decoration:none;height:26px;padding:0 8px;font-size:11.5px;" title="Back to Home (Student / Teacher)">← Home</a>
         <input id="graph-title" type="text" value="Untitled Graph" aria-label="Graph title" />
         <span class="offline-badge" title="100% offline — zero internet required">OFFLINE</span>
       </div>
@@ -206,6 +207,20 @@
         <div class="modal-actions">
           <button id="btn-test-cancel" class="seg-btn">Cancel</button>
           <button id="btn-test-start" class="seg-btn active">Start Test Lockdown</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fullscreen / Focus-Lost Violation Blocker Wall -->
+    <div id="lockdown-shield" class="lockdown-shield hidden">
+      <div class="shield-card">
+        <div class="shield-icon">⚠</div>
+        <h2 id="shield-title">Test Paused — Lockdown Active</h2>
+        <p id="shield-msg">You must stay in fullscreen mode during the test. Your teacher has been notified.</p>
+        <div id="shield-count" class="shield-count"></div>
+        <div class="shield-actions">
+          <button id="btn-shield-resume" class="seg-btn active" style="height:44px;font-size:15px;">Enter Fullscreen &amp; Continue Test</button>
+          <button id="btn-shield-unlock" class="seg-btn" style="height:40px;">Teacher Unlock Code</button>
         </div>
       </div>
     </div>

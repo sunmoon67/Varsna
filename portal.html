@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OfflineGraph — Graphing Calculator &amp; Classroom Test Mode</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --card2:#162032; --border:#334155; --text:#f8fafc; --muted:#94a3b8; --blue:#38bdf8; --green:#22c55e; --red:#ef4444; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:radial-gradient(circle at top, #1b2a4a 0%, #0f172a 55%); color:var(--text); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px 16px; }
+    .wrap { width:100%; max-width:920px; display:flex; flex-direction:column; gap:24px; }
+    .hero { text-align:center; display:flex; flex-direction:column; align-items:center; gap:10px; }
+    .logo { width:56px; height:56px; border-radius:15px; background:linear-gradient(135deg,#2563eb,#0ea5e9); display:flex; align-items:center; justify-content:center; box-shadow:0 12px 32px rgba(14,165,233,0.35); }
+    h1 { margin:0; font-size:34px; letter-spacing:-0.02em; }
+    .sub { margin:0; color:var(--muted); font-size:15.5px; max-width:560px; line-height:1.5; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+    @media (max-width:720px) { .grid { grid-template-columns:1fr; } }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:24px; display:flex; flex-direction:column; gap:12px; box-shadow:0 12px 34px rgba(0,0,0,0.35); }
+    .card h2 { margin:0; font-size:21px; display:flex; align-items:center; gap:9px; }
+    .card p { margin:0; color:var(--muted); font-size:13.5px; line-height:1.45; }
+    .tag { font-size:10px; font-weight:800; letter-spacing:0.06em; padding:3px 8px; border-radius:99px; text-transform:uppercase; }
+    .tag.student { background:rgba(56,189,248,0.2); color:#7dd3fc; }
+    .tag.teacher { background:rgba(34,197,94,0.2); color:#4ade80; }
+    label { display:flex; flex-direction:column; gap:5px; font-size:12px; font-weight:600; color:var(--muted); }
+    input[type="text"], input[type="password"] { height:42px; padding:0 12px; border-radius:10px; border:1px solid var(--border); background:#0b1120; color:var(--text); font-size:15px; outline:none; }
+    input:focus { border-color:var(--blue); }
+    .code-input { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:0.12em; font-size:18px; text-align:center; font-weight:700; }
+    button, .link-btn { height:44px; border:none; border-radius:11px; font-size:15px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; text-decoration:none; transition:filter 0.12s, transform 0.08s; }
+    button:hover, .link-btn:hover { filter:brightness(1.08); }
+    button:active { transform:scale(0.99); }
+    .btn-blue { background:var(--blue); color:#0b1120; }
+    .btn-green { background:var(--green); color:#052e16; }
+    .btn-ghost { background:var(--card2); border:1px solid var(--border); color:var(--text); padding:0 18px; height:40px; font-size:13.5px; }
+    .err { color:#f87171; font-size:12.5px; min-height:18px; font-weight:600; }
+    .chk-row { display:flex; flex-wrap:wrap; gap:10px; font-size:12.5px; color:var(--text); }
+    .chk-row label { flex-direction:row; align-items:center; gap:6px; color:var(--text); font-weight:500; cursor:pointer; }
+    .bottom-bar { display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; }
+    .note { text-align:center; font-size:12px; color:var(--muted); max-width:680px; margin:0 auto; line-height:1.5; }
+    .resume-banner { background:rgba(239,68,68,0.18); border:1px solid rgba(248,113,113,0.45); color:#fecaca; padding:12px 16px; border-radius:12px; display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:13.5px; }
+    .hidden { display:none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="30" height="30">
+          <path d="M2 16 C6 5, 10 21, 14 9 C16 4, 19 11, 22 7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h1>OfflineGraph</h1>
+      <p class="sub">One website for graphing, regressions, stats, and classroom tests. Choose your role below to start.</p>
+    </div>
+
+    <div id="resume-student" class="resume-banner hidden">
+      <span><strong>Active test session detected!</strong> You must return to your locked exam.</span>
+      <a class="link-btn btn-blue" href="/student" style="padding:0 16px;height:36px;font-size:13px;">Return to Test</a>
+    </div>
+
+    <div id="resume-teacher" class="resume-banner hidden" style="background:rgba(34,197,94,0.16);border-color:rgba(74,222,128,0.45);color:#bbf7d0;">
+      <span><strong>Active teacher session (<span id="resume-code"></span>)!</strong> Jump back to your live monitor.</span>
+      <a class="link-btn btn-green" href="/teacher" style="padding:0 16px;height:36px;font-size:13px;">Open Dashboard</a>
+    </div>
+
+    <div class="grid">
+      <!-- STUDENT CARD -->
+      <section class="card">
+        <h2>I'm a Student <span class="tag student">Join Test</span></h2>
+        <p>Enter your name and the teacher's Join Code. Test Lockdown Mode will launch fullscreen immediately and notify your teacher if you leave.</p>
+        <label>Your Name
+          <input id="s-name" type="text" placeholder="e.g. Alex Rivera" maxlength="60" />
+        </label>
+        <label>Join Code
+          <input id="s-code" class="code-input" type="text" placeholder="482-915" maxlength="10" />
+        </label>
+        <div id="s-err" class="err"></div>
+        <button id="btn-student-join" class="btn-blue">Join Test &amp; Start</button>
+      </section>
+
+      <!-- TEACHER CARD -->
+      <section class="card">
+        <h2>I'm a Teacher <span class="tag teacher">Host &amp; Monitor</span></h2>
+        <p>Create a test session to get a Join Code for students and a secret 6-digit Unlock Code to monitor and release them live.</p>
+        <label>Custom Unlock Code (optional, min 4 chars)
+          <input id="t-unlock" type="text" placeholder="Leave blank for random 6-digit code" maxlength="20" />
+        </label>
+        <div class="chk-row">
+          <label><input type="checkbox" id="t-reg" /> Disable Regressions</label>
+          <label><input type="checkbox" id="t-calc" /> Disable Calculus</label>
+          <label><input type="checkbox" id="t-dist" /> Disable Distributions</label>
+        </div>
+        <div id="t-err" class="err"></div>
+        <button id="btn-teacher-create" class="btn-green">Create Test Session</button>
+      </section>
+    </div>
+
+    <div class="bottom-bar">
+      <a class="link-btn btn-ghost" href="/student">Just open the Calculator (Practice / Offline)</a>
+    </div>
+
+    <p class="note">
+      <strong>Note on browser security:</strong> During Test Lockdown Mode, leaving fullscreen, switching tabs, or refreshing immediately locks the screen behind a red warning wall, logs a violation on the teacher dashboard, and persists across page refreshes until unlocked. (Browsers cannot block OS-level shortcuts like <code>Alt+Tab</code> / <code>⌘Q</code> — only native kiosk OS apps can.)
+    </p>
+  </div>
+
+  <script>
+    const TEACHER_KEY = "offlinegraph_teacher_session_v1";
+    const STUDENT_KEY = "offlinegraph_student_session_v1";
+    const $ = (id) => document.getElementById(id);
+
+    // Show quick resume banners if an active session is stored in this browser.
+    try {
+      const s = JSON.parse(localStorage.getItem(STUDENT_KEY) || "null");
+      if (s && s.active && s.studentId && s.joinCode) {
+        $("resume-student").classList.remove("hidden");
+      }
+      const t = JSON.parse(localStorage.getItem(TEACHER_KEY) || "null");
+      if (t && t.joinCode && t.teacherToken) {
+        $("resume-code").textContent = t.joinCode;
+        $("resume-teacher").classList.remove("hidden");
+      }
+    } catch (_) {}
+
+    $("btn-student-join").onclick = async () => {
+      const name = $("s-name").value.trim() || "Student";
+      const joinCode = $("s-code").value.trim();
+      $("s-err").textContent = "";
+      if (!joinCode) { $("s-err").textContent = "Please enter the Join Code from your teacher."; return; }
+      try {
+        const res = await fetch("/api/join", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, joinCode }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.studentId) {
+          $("s-err").textContent = data.error || "Could not find that Join Code.";
+          return;
+        }
+        const digits = joinCode.replace(/\D/g, "");
+        const normalized = digits.length === 6 ? `${digits.slice(0,3)}-${digits.slice(3)}` : joinCode;
+        localStorage.setItem(STUDENT_KEY, JSON.stringify({
+          active: true,
+          mode: "teacher",
+          studentName: name,
+          studentId: data.studentId,
+          serverUrl: location.origin,
+          joinCode: normalized,
+          restrictions: data.restrictions || {},
+          startTime: Date.now(),
+          focusLostCount: 0,
+          hasEntered: false,
+        }));
+        location.href = "/student";
+      } catch (_) {
+        $("s-err").textContent = "Could not reach server — wait a few seconds and try again.";
+      }
+    };
+
+    $("s-code").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") $("btn-student-join").click();
+    });
+
+    $("btn-teacher-create").onclick = async () => {
+      $("t-err").textContent = "";
+      try {
+        const res = await fetch("/api/session/create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            unlockCode: $("t-unlock").value.trim(),
+            restrictions: {
+              regression: $("t-reg").checked,
+              calculus: $("t-calc").checked,
+              dist: $("t-dist").checked,
+            },
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.joinCode) {
+          $("t-err").textContent = data.error || "Could not create session.";
+          return;
+        }
+        localStorage.setItem(TEACHER_KEY, JSON.stringify({
+          joinCode: data.joinCode,
+          unlockCode: data.unlockCode,
+          teacherToken: data.teacherToken,
+        }));
+        location.href = "/teacher";
+      } catch (_) {
+        $("t-err").textContent = "Could not reach server — wait a few seconds and try again.";
+      }
+    };
+
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>

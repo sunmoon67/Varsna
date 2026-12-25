@@ -25,6 +25,7 @@ ROOT_DIR = Path(__file__).resolve().parent
 HOST = "0.0.0.0"
 PORT = int(os.environ.get("PORT", "8787"))
 
+SESSIONS_FILE = Path(os.environ.get("SESSIONS_FILE", "/tmp/offlinegraph_sessions.json"))
 LOCK = threading.Lock()
 SESSIONS: Dict[str, Dict[str, Any]] = {}
 SESSION_TTL_SECONDS = 12 * 3600  # 12 hours
@@ -32,10 +33,31 @@ MAX_UNLOCK_ATTEMPTS = 8
 UNLOCK_LOCKOUT_SECONDS = 30
 
 
+def _load_sessions() -> None:
+    try:
+        if SESSIONS_FILE.is_file():
+            raw = json.loads(SESSIONS_FILE.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                SESSIONS.update(raw)
+    except Exception:
+        pass
+
+
+def _save_sessions() -> None:
+    try:
+        tmp = SESSIONS_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(SESSIONS), encoding="utf-8")
+        tmp.replace(SESSIONS_FILE)
+    except Exception:
+        pass
+
+
 def _cleanup_expired_sessions(now: float) -> None:
     expired = [code for code, s in SESSIONS.items() if now - s.get("createdAt", now) > SESSION_TTL_SECONDS]
     for code in expired:
         SESSIONS.pop(code, None)
+    if expired:
+        _save_sessions()
 
 
 def _gen_join_code() -> str:
@@ -135,6 +157,7 @@ class TeacherHandler(BaseHTTPRequestHandler):
                         "elapsedSec": int(now - st["joinedAt"]),
                         "exprCount": st.get("exprCount", 0),
                         "focusLost": st.get("focusLost", 0),
+                        "lastEvent": st.get("lastEvent", "Joined"),
                         "lastSeenAgo": int(max(0, now - st.get("lastSeen", now))),
                     })
                 students.sort(key=lambda s: s["name"].lower())
@@ -146,9 +169,10 @@ class TeacherHandler(BaseHTTPRequestHandler):
                 })
             return
 
-        # Static file serving (main URL opens calculator, /teacher opens dashboard)
+        # Single unified entry homepage at /, direct routes for /student, /calc, /teacher
         file_map = {
-            "/": "index.html",
+            "/": "portal.html",
+            "/calc": "index.html",
             "/student": "index.html",
             "/teacher": "teacher.html",
         }
@@ -197,6 +221,7 @@ class TeacherHandler(BaseHTTPRequestHandler):
                     "students": {},
                     "createdAt": time.time(),
                 }
+                _save_sessions()
                 self._send_json(200, {
                     "joinCode": join_code,
                     "unlockCode": unlock_code,
@@ -218,6 +243,7 @@ class TeacherHandler(BaseHTTPRequestHandler):
                         st["forceUnlock"] = True
                 elif sid in sess["students"]:
                     sess["students"][sid]["forceUnlock"] = True
+                _save_sessions()
                 self._send_json(200, {"ok": True})
                 return
 
@@ -235,6 +261,7 @@ class TeacherHandler(BaseHTTPRequestHandler):
                         st["pendingMessage"] = msg
                 elif sid in sess["students"]:
                     sess["students"][sid]["pendingMessage"] = msg
+                _save_sessions()
                 self._send_json(200, {"ok": True})
                 return
 
@@ -254,10 +281,12 @@ class TeacherHandler(BaseHTTPRequestHandler):
                     "focused": True,
                     "focusLost": 0,
                     "exprCount": 0,
+                    "lastEvent": "Joined",
                     "exited": False,
                     "forceUnlock": False,
                     "pendingMessage": None,
                 }
+                _save_sessions()
                 self._send_json(200, {
                     "studentId": sid,
                     "restrictions": sess["restrictions"],
@@ -276,9 +305,12 @@ class TeacherHandler(BaseHTTPRequestHandler):
                 st["focused"] = bool(body.get("focused", True))
                 st["focusLost"] = int(body.get("focusLost", st["focusLost"]))
                 st["exprCount"] = int(body.get("exprCount", st["exprCount"]))
+                if body.get("event"):
+                    st["lastEvent"] = str(body["event"])[:40]
                 msg = st.get("pendingMessage")
                 st["pendingMessage"] = None
                 unlock = bool(st.get("forceUnlock"))
+                _save_sessions()
                 self._send_json(200, {"ok": True, "unlock": unlock, "message": msg})
                 return
 
@@ -301,7 +333,9 @@ class TeacherHandler(BaseHTTPRequestHandler):
                 if secrets.compare_digest(code, sess["unlockCode"]):
                     if st:
                         st["exited"] = True
+                        st["lastEvent"] = "Unlocked (code)"
                         st["failedUnlocks"] = 0
+                        _save_sessions()
                     self._send_json(200, {"ok": True})
                 else:
                     if st:
@@ -321,6 +355,8 @@ class TeacherHandler(BaseHTTPRequestHandler):
                 sess = SESSIONS.get(join_code)
                 if sess and sid in sess["students"]:
                     sess["students"][sid]["exited"] = True
+                    sess["students"][sid]["lastEvent"] = "Unlocked"
+                    _save_sessions()
                 self._send_json(200, {"ok": True})
                 return
 
@@ -328,13 +364,15 @@ class TeacherHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    _load_sessions()
     ip = _local_ip()
     server = ThreadingHTTPServer((HOST, PORT), TeacherHandler)
     print("=" * 56)
-    print("  OfflineGraph Teacher Dashboard (100% Local / Offline)")
+    print("  OfflineGraph Unified Server")
+    print(f"  Homepage:          http://localhost:{PORT}/")
     print(f"  Teacher Dashboard: http://localhost:{PORT}/teacher")
-    print(f"  Student URL (LAN): http://{ip}:{PORT}")
-    print(f"  Student Web View:  http://{ip}:{PORT}/student")
+    print(f"  Student Calc:      http://localhost:{PORT}/student")
+    print(f"  LAN URL:           http://{ip}:{PORT}")
     print("=" * 56)
     try:
         server.serve_forever()

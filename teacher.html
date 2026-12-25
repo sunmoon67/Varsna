@@ -41,8 +41,11 @@
 </head>
 <body>
   <header>
-    <h1>OfflineGraph Teacher Dashboard <span class="badge">LOCAL / OFFLINE</span></h1>
-    <span class="muted">Students join using your local URL &amp; Join Code</span>
+    <h1>OfflineGraph Teacher Dashboard <span class="badge">LIVE</span></h1>
+    <div class="row-actions">
+      <a href="/" style="color:#cbd5e1;text-decoration:none;font-size:13px;font-weight:600;padding:6px 12px;border:1px solid var(--border);border-radius:8px;">← Home</a>
+      <a href="/student" style="color:#7dd3fc;text-decoration:none;font-size:13px;font-weight:600;padding:6px 12px;border:1px solid var(--border);border-radius:8px;">Open Calculator</a>
+    </div>
   </header>
 
   <main>
@@ -105,13 +108,14 @@
               <th>Student</th>
               <th>Status</th>
               <th>Time</th>
-              <th>Expressions</th>
-              <th>Focus Lost</th>
+              <th>Exprs</th>
+              <th>Violations</th>
+              <th>Last Event</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody id="roster-body">
-            <tr><td colspan="6" class="muted">Waiting for students to join…</td></tr>
+            <tr><td colspan="7" class="muted">Waiting for students to join…</td></tr>
           </tbody>
         </table>
       </div>
@@ -236,7 +240,7 @@
         const body = $("roster-body");
         $("student-count").textContent = String(data.students.length);
         if (!data.students.length) {
-          body.innerHTML = '<tr><td colspan="6" class="muted">Waiting for students to join…</td></tr>';
+          body.innerHTML = '<tr><td colspan="7" class="muted">Waiting for students to join…</td></tr>';
           return;
         }
         body.innerHTML = data.students.map((st) => {
@@ -247,6 +251,7 @@
             <td>${fmtTime(st.elapsedSec)}</td>
             <td>${st.exprCount}</td>
             <td style="color:${st.focusLost > 0 ? "#f87171" : "inherit"};font-weight:${st.focusLost > 0 ? "700" : "400"};">${st.focusLost}</td>
+            <td class="muted">${escapeHtml(st.lastEvent || "Active")}</td>
             <td class="row-actions">
               <button class="sec" onclick="window.__msg('${st.studentId}')">Message</button>
               ${st.status !== "Unlocked" ? `<button class="danger" onclick="window.__unlock('${st.studentId}')">Unlock</button>` : ""}

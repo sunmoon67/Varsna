@@ -9,8 +9,9 @@ Includes **all 9 regression models**, **subscripts & tilde `~` solving**, **stat
 ## Live URLs
 
 Once hosted (e.g. on [Render.com](https://render.com)):
-- **Graphing Calculator (Students):** `https://<your-url>/` *(or `/student`)*
-- **Teacher Monitor Dashboard:** `https://<your-url>/teacher`
+- **Single Homepage (Student / Teacher / Practice):** `https://<your-url>/`
+- **Direct Calculator:** `https://<your-url>/student`
+- **Direct Teacher Dashboard:** `https://<your-url>/teacher`
 - **Health Check:** `https://<your-url>/health`
 
 > **Works offline!** After visiting the calculator once in a browser, the built-in Service Worker (`sw.js`) caches the app so it keeps graphing with **zero internet**. You can also double-click `index.html` locally.
