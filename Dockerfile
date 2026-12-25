@@ -1,0 +1,10 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY teacher_server.py teacher.html index.html styles.css math_engine.js graph_renderer.js app.js ./
+
+ENV PORT=8787
+EXPOSE 8787
+
+CMD ["python3", "teacher_server.py"]

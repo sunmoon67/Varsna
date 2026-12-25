@@ -1,0 +1,8 @@
+# Build & cache artifacts
+OfflineGraph.app/
+.build_app/
+.swift_modcache/
+__pycache__/
+*.pyc
+.DS_Store
+highscore.json

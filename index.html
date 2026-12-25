@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OfflineGraph — Graphing Calculator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="light">
+  <div id="app">
+    <!-- Top Header Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20">
+            <path d="M2 16 C6 6, 10 20, 14 9 C16 4, 19 10, 22 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <input id="graph-title" type="text" value="Untitled Graph" aria-label="Graph title" />
+        <span class="offline-badge" title="100% offline — zero internet required">OFFLINE</span>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="menu-wrap">
+          <button id="btn-examples" class="top-btn" title="Load preset example graphs">Examples</button>
+          <div id="examples-menu" class="popover menu-popover hidden"></div>
+        </div>
+        <button id="btn-undo" class="top-btn icon-only" title="Undo (Ctrl/Cmd+Z)">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="btn-redo" class="top-btn icon-only" title="Redo (Ctrl/Cmd+Shift+Z)">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="btn-test-mode" class="top-btn test-btn" title="Enter Test Lockdown Mode">Test Mode</button>
+        <div class="divider"></div>
+        <button id="btn-save" class="top-btn" title="Download graph as JSON">Save</button>
+        <button id="btn-load" class="top-btn" title="Open saved JSON graph">Open</button>
+        <input id="file-load" type="file" accept=".json,application/json" hidden />
+        <button id="btn-export" class="top-btn" title="Export graph as PNG image">PNG</button>
+        <button id="btn-theme" class="top-btn icon-only" title="Toggle Dark / Light theme">
+          <svg id="theme-icon" viewBox="0 0 24 24" width="16" height="16"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="btn-clear" class="top-btn danger-hover" title="Clear all expressions">Clear</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Left Expression Sidebar -->
+      <aside id="sidebar" class="sidebar">
+        <div class="sidebar-toolbar">
+          <div class="menu-wrap">
+            <button id="btn-add" class="add-btn" title="Add item">
+              <span>+</span>
+            </button>
+            <div id="add-menu" class="popover menu-popover hidden">
+              <button data-add="expr"><b>f(x)</b> Expression</button>
+              <button data-add="integral"><b>∫</b> Integral (Shaded Area)</button>
+              <button data-add="table"><b>▦</b> Table (Stats &amp; Regression)</button>
+              <button data-add="histogram"><b>▮▮</b> Histogram</button>
+              <button data-add="boxplot"><b>├□┤</b> Boxplot</button>
+              <button data-add="normaldist"><b>⌒</b> Normal Distribution</button>
+              <button data-add="note"><b>“ ”</b> Note</button>
+              <button data-add="folder"><b>📁</b> Folder</button>
+            </div>
+          </div>
+          <span class="sidebar-hint">Enter adds row · Click dot to style</span>
+          <button id="btn-collapse" class="icon-btn" title="Hide expression panel">«</button>
+        </div>
+
+        <div id="expression-list" class="expression-list"></div>
+
+        <div class="sidebar-footer">
+          <button id="btn-keypad" class="keypad-toggle" title="Toggle on-screen math keypad">
+            <span>⌨</span> Keypad
+          </button>
+          <span id="angle-indicator" class="angle-pill" title="Click to toggle Radians / Degrees">RAD</span>
+        </div>
+      </aside>
+
+      <!-- Drag Handle to resize sidebar -->
+      <div id="sidebar-resizer" class="resizer" title="Drag to resize panel"></div>
+
+      <!-- Right Graph Viewport -->
+      <main id="graph-pane" class="graph-pane">
+        <button id="btn-expand" class="expand-btn hidden" title="Show expression panel">»</button>
+        <canvas id="graph-canvas"></canvas>
+
+        <!-- Floating Graph Controls (top-right) -->
+        <div class="graph-controls">
+          <button id="btn-settings" class="fab" title="Graph Settings">
+            <svg viewBox="0 0 24 24" width="18" height="18"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="zoom-stack">
+            <button id="btn-zoom-in" class="fab" title="Zoom In">+</button>
+            <button id="btn-zoom-out" class="fab" title="Zoom Out">−</button>
+          </div>
+          <button id="btn-home" class="fab" title="Reset View">
+            <svg viewBox="0 0 24 24" width="17" height="17"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+          </button>
+          <button id="btn-square" class="fab" title="Square Grid (1:1 aspect ratio)">1:1</button>
+        </div>
+
+        <!-- Settings Popover -->
+        <div id="settings-popover" class="popover settings-popover hidden">
+          <div class="settings-section">
+            <label class="toggle-row"><input type="checkbox" id="opt-projector" /> Projector Mode</label>
+            <label class="toggle-row"><input type="checkbox" id="opt-grid" checked /> Grid</label>
+            <label class="toggle-row"><input type="checkbox" id="opt-minor" checked /> Minor Gridlines</label>
+            <label class="toggle-row"><input type="checkbox" id="opt-polar" /> Polar Grid</label>
+            <label class="toggle-row"><input type="checkbox" id="opt-axes" checked /> Axes</label>
+            <label class="toggle-row"><input type="checkbox" id="opt-numbers" checked /> Axis Numbers</label>
+            <label class="toggle-row"><input type="checkbox" id="opt-arrows" checked /> Arrows</label>
+            <label class="toggle-row"><input type="checkbox" id="opt-pi" /> π-Radians X-Axis</label>
+          </div>
+          <div class="settings-section">
+            <div class="section-title">Axis Bounds</div>
+            <div class="bounds-grid">
+              <label>x min <input type="number" step="any" id="bound-xmin" /></label>
+              <label>x max <input type="number" step="any" id="bound-xmax" /></label>
+              <label>y min <input type="number" step="any" id="bound-ymin" /></label>
+              <label>y max <input type="number" step="any" id="bound-ymax" /></label>
+            </div>
+            <div class="bounds-grid labels-row">
+              <label>x label <input type="text" id="opt-xlabel" value="x" maxlength="12" /></label>
+              <label>y label <input type="text" id="opt-ylabel" value="y" maxlength="12" /></label>
+            </div>
+          </div>
+          <div class="settings-section angle-row">
+            <button data-angle="rad" class="seg-btn active">Radians</button>
+            <button data-angle="deg" class="seg-btn">Degrees</button>
+          </div>
+        </div>
+
+        <!-- On-Screen Scientific Keypad -->
+        <div id="keypad" class="keypad hidden">
+          <div class="keypad-tabs">
+            <button data-tab="main" class="kp-tab active">Main</button>
+            <button data-tab="trig" class="kp-tab">Trig</button>
+            <button data-tab="stats" class="kp-tab">Stats</button>
+            <button data-tab="dist" class="kp-tab">Dist/Infer</button>
+            <button data-tab="matrix" class="kp-tab">Matrix</button>
+            <button data-tab="geom" class="kp-tab">Num/Geom</button>
+            <button data-tab="calc" class="kp-tab">Calc</button>
+            <button id="kp-close" class="kp-close" title="Close keypad">✕</button>
+          </div>
+          <div id="keypad-grid" class="keypad-grid"></div>
+        </div>
+
+        <!-- Live Cursor Coordinates -->
+        <div id="cursor-readout" class="cursor-readout"></div>
+      </main>
+    </div>
+
+    <!-- Test Mode Lockdown Banner -->
+    <div id="lockdown-banner" class="lockdown-banner hidden">
+      <div class="lockdown-left">
+        <span class="lock-dot"></span>
+        <strong>TEST LOCKDOWN MODE</strong>
+        <span id="lock-student-label"></span>
+        <span id="lock-timer" class="lock-timer">00:00</span>
+        <span id="lock-conn" class="lock-conn"></span>
+      </div>
+      <div class="lockdown-right">
+        <span id="lock-warnings" class="lock-warnings"></span>
+        <button id="btn-unlock-open" class="top-btn">Unlock / Exit</button>
+      </div>
+    </div>
+
+    <!-- Test Mode Setup Modal -->
+    <div id="test-modal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <h3>Enter Test Lockdown Mode</h3>
+        <p class="modal-sub">Students cannot quit or switch apps until the teacher's unlock code is entered (or the teacher unlocks remotely from the dashboard).</p>
+        <label class="modal-field">Student Name
+          <input id="test-student-name" type="text" placeholder="e.g. Alex Rivera" />
+        </label>
+        <div class="bounds-grid">
+          <label class="modal-field">Mode
+            <select id="test-mode-type" class="reg-select" style="height:34px;">
+              <option value="standalone">Standalone (Local PIN)</option>
+              <option value="teacher">Connect to Teacher Dashboard</option>
+            </select>
+          </label>
+          <label id="field-local-pin" class="modal-field">Teacher Unlock Code
+            <input id="test-local-pin" type="password" placeholder="e.g. 2468" />
+          </label>
+        </div>
+        <div id="teacher-fields" class="bounds-grid hidden">
+          <label class="modal-field">Teacher Server URL
+            <input id="test-server-url" type="text" value="http://localhost:8787" />
+          </label>
+          <label class="modal-field">Join Code
+            <input id="test-join-code" type="text" placeholder="e.g. 482-915" />
+          </label>
+        </div>
+        <div class="modal-restrictions">
+          <div class="section-title">Restrict Features (optional)</div>
+          <label class="toggle-row"><input type="checkbox" id="rest-regression" /> Disable Regressions</label>
+          <label class="toggle-row"><input type="checkbox" id="rest-calculus" /> Disable Calculus (deriv/int/sum)</label>
+          <label class="toggle-row"><input type="checkbox" id="rest-dist" /> Disable Distributions &amp; Inference</label>
+        </div>
+        <div id="test-setup-error" class="expr-error"></div>
+        <div class="modal-actions">
+          <button id="btn-test-cancel" class="seg-btn">Cancel</button>
+          <button id="btn-test-start" class="seg-btn active">Start Test Lockdown</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Unlock Modal -->
+    <div id="unlock-modal" class="modal-backdrop hidden">
+      <div class="modal-card" style="width:340px;">
+        <h3>Teacher Unlock Required</h3>
+        <p class="modal-sub">Enter the teacher unlock code to exit Test Lockdown Mode.</p>
+        <label class="modal-field">Unlock Code
+          <input id="unlock-code-input" type="password" placeholder="Enter code…" />
+        </label>
+        <div id="unlock-error" class="expr-error"></div>
+        <div class="modal-actions">
+          <button id="btn-unlock-cancel" class="seg-btn">Back to Test</button>
+          <button id="btn-unlock-confirm" class="seg-btn active">Unlock</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Style Picker Popover (shared across expression dots) -->
+    <div id="style-popover" class="popover style-popover hidden">
+      <div class="section-title">Color</div>
+      <div id="color-swatches" class="color-swatches"></div>
+      <div class="section-title">Line Style</div>
+      <div class="style-row">
+        <button data-lstyle="solid" class="seg-btn">Solid</button>
+        <button data-lstyle="dashed" class="seg-btn">Dash</button>
+        <button data-lstyle="dotted" class="seg-btn">Dot</button>
+      </div>
+      <div class="section-title">Thickness <span id="width-val">2.6</span></div>
+      <input type="range" id="style-width" min="1" max="8" step="0.2" value="2.6" />
+      <div class="section-title">Opacity <span id="opacity-val">92%</span></div>
+      <input type="range" id="style-opacity" min="0.15" max="1" step="0.05" value="0.92" />
+      <div id="style-point-opts" class="style-point-opts">
+        <label class="toggle-row"><input type="checkbox" id="style-connect" /> Connect points</label>
+        <label class="toggle-row"><input type="checkbox" id="style-label" /> Show label</label>
+      </div>
+    </div>
+  </div>
+
+  <script src="math_engine.js"></script>
+  <script src="graph_renderer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+OfflineGraph.app
+macos_app
+.build_app
+.swift_modcache
+build_app.sh
+README.md
+DEPLOY.md
+__pycache__
+*.pyc
+.DS_Store

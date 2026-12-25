@@ -1,0 +1,2053 @@
+/*
+ * Offline Graphing Calculator — Application Controller
+ * Connects MathEngine, GraphRenderer, expression sidebar, sliders & animation,
+ * tables, folders, notes, keypad, presets, undo/redo, JSON save/load & PNG export.
+ */
+(function () {
+  "use strict";
+
+  const M = window.MathEngine;
+  const GraphRenderer = window.GraphRenderer;
+
+  const COLORS = [
+    "#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#000000",
+    "#0e9aa7", "#d63384", "#eab308", "#16a34a", "#6366f1", "#64748b",
+  ];
+
+  const STORAGE_KEY = "offline_graph_calc_state_v1";
+
+  const PRESETS = [
+    {
+      title: "Regression & Residuals",
+      viewport: { xMin: -1, xMax: 10, yMin: -3, yMax: 15 },
+      items: [
+        { type: "note", text: "Pick any regression model below the table (Linear, Quad, Cubic, Exp, Power, Log, Sine) & toggle Residuals!" },
+        {
+          type: "table",
+          xCol: "x1",
+          yCol: "y1",
+          color: "#2d70b3",
+          showStats: true,
+          rows: [
+            { x: "1", y: "2.2" },
+            { x: "2", y: "3.9" },
+            { x: "3", y: "5.1" },
+            { x: "4", y: "6.8" },
+            { x: "5", y: "8.9" },
+            { x: "6", y: "9.8" },
+            { x: "7", y: "12.4" },
+          ],
+        },
+        { type: "expr", expr: "y1 ~ m*x1 + b", color: "#c74440", showResiduals: true },
+      ],
+    },
+    {
+      title: "Visual Definite Integral",
+      viewport: { xMin: -2, xMax: 7.5, yMin: -2.2, yMax: 2.2 },
+      piStep: true,
+      items: [
+        { type: "note", text: "Drag or animate sliders a & b to watch the signed area update live." },
+        { type: "expr", expr: "a = 0", color: "#2d70b3", slider: { min: -2, max: 6.28, step: 0.05 } },
+        { type: "expr", expr: "b = 3.14", color: "#388c46", slider: { min: -2, max: 6.28, step: 0.05 } },
+        { type: "expr", expr: "y = sin(x)", color: "#6042a6" },
+        { type: "expr", expr: "int(sin(x), a, b)", color: "#2d70b3" },
+      ],
+    },
+    {
+      title: "Normal Distribution & P-Value",
+      viewport: { xMin: -4.5, xMax: 4.5, yMin: -0.1, yMax: 0.5 },
+      items: [
+        { type: "note", text: "68-95-99.7 rule! Change the interval bounds to shade any probability." },
+        { type: "expr", expr: "a = -1", color: "#2d70b3", slider: { min: -4, max: 4, step: 0.1 } },
+        { type: "expr", expr: "b = 1", color: "#2d70b3", slider: { min: -4, max: 4, step: 0.1 } },
+        { type: "expr", expr: "normaldist(0, 1, a, b)", color: "#2d70b3" },
+      ],
+    },
+    {
+      title: "Histogram & Boxplot",
+      viewport: { xMin: 0, xMax: 12, yMin: -1, yMax: 8 },
+      items: [
+        { type: "expr", expr: "D = [2, 3, 3, 4, 5, 5, 5, 6, 6, 7, 7, 8, 9, 10]", color: "#6042a6" },
+        { type: "expr", expr: "histogram(D, 1)", color: "#2d70b3" },
+        { type: "expr", expr: "boxplot(D, 5.2, 1.1)", color: "#c74440" },
+        { type: "expr", expr: "dotplot(D, 1)", color: "#388c46" },
+      ],
+    },
+    {
+      title: "Derivative & Tangent Line",
+      viewport: { xMin: -5, xMax: 5, yMin: -5, yMax: 5 },
+      items: [
+        { type: "expr", expr: "f(x) = x^3/3 - x", color: "#2d70b3" },
+        { type: "expr", expr: "f'(x)", color: "#388c46", lineStyle: "dashed" },
+        { type: "expr", expr: "a = 1.2", color: "#c74440", slider: { min: -3, max: 3, step: 0.05 } },
+        { type: "expr", expr: "(a, f(a))", color: "#c74440", showLabel: true },
+        { type: "expr", expr: "y = f'(a)(x - a) + f(a)", color: "#fa7e19", lineWidth: 2.4 },
+      ],
+    },
+    {
+      title: "Heart Curve (Implicit)",
+      viewport: { xMin: -2.5, xMax: 2.5, yMin: -2, yMax: 2.2 },
+      items: [
+        { type: "note", text: "Classic algebraic heart curve rendered via Marching Squares." },
+        { type: "expr", expr: "(x^2 + y^2 - 1)^3 - x^2 y^3 = 0", color: "#d63384", lineWidth: 3 },
+        { type: "expr", expr: "(x^2 + y^2 - 1)^3 - x^2 y^3 <= 0", color: "#c74440", opacity: 0.6 },
+      ],
+    },
+    {
+      title: "Polar Rose & Lissajous",
+      viewport: { xMin: -5, xMax: 5, yMin: -4, yMax: 4 },
+      polarGrid: true,
+      items: [
+        { type: "expr", expr: "k = 4", color: "#6042a6", slider: { min: 1, max: 9, step: 1 } },
+        { type: "expr", expr: "r = 3cos(k*theta)", color: "#6042a6", tMin: 0, tMax: Math.PI * 2 },
+        { type: "expr", expr: "(2.2sin(3t), 2.2cos(2t))", color: "#0e9aa7", tMin: 0, tMax: Math.PI * 2, lineStyle: "dashed" },
+      ],
+    },
+    {
+      title: "Fourier Square Wave",
+      viewport: { xMin: -6.5, xMax: 6.5, yMin: -2.5, yMax: 2.5 },
+      piStep: true,
+      items: [
+        { type: "note", text: "Drag or play N to watch harmonics converge to a square wave!" },
+        { type: "expr", expr: "N = 5", color: "#2d70b3", slider: { min: 0, max: 20, step: 1 } },
+        { type: "expr", expr: "y = (4/pi)*sum(k=0, N, sin((2k+1)x)/(2k+1))", color: "#2d70b3", lineWidth: 2.8 },
+        { type: "expr", expr: "y = sign(sin(x))", color: "#c74440", lineStyle: "dotted" },
+      ],
+    },
+    {
+      title: "Inequality Art",
+      viewport: { xMin: -6, xMax: 6, yMin: -4.5, yMax: 4.5 },
+      items: [
+        { type: "expr", expr: "x^2 + y^2 <= 16", color: "#2d70b3" },
+        { type: "expr", expr: "sin(x) < y < cos(x)", color: "#fa7e19" },
+        { type: "expr", expr: "y = |x| - 2 {-3 <= x <= 3}", color: "#388c46", lineWidth: 3 },
+      ],
+    },
+    {
+      title: "Blank Graph",
+      viewport: { xMin: -10, xMax: 10, yMin: -7, yMax: 7 },
+      items: [{ type: "expr", expr: "" }],
+    },
+  ];
+
+  const KEYPAD_TABS = {
+    main: [
+      { label: "x", ins: "x" }, { label: "y", ins: "y" }, { label: "θ", ins: "θ" }, { label: "t", ins: "t" }, { label: "π", ins: "π" }, { label: "e", ins: "e" },
+      { label: "a²", ins: "^2" }, { label: "aᵇ", ins: "^" }, { label: "aₓ", ins: "_" }, { label: "√", ins: "sqrt(" }, { label: "|a|", ins: "|", pair: "|" }, { label: "~", ins: " ~ ", cls: "kp-op" },
+      { label: "7", ins: "7" }, { label: "8", ins: "8" }, { label: "9", ins: "9" }, { label: "÷", ins: "/", cls: "kp-op" }, { label: "<", ins: "<", cls: "kp-op" }, { label: "≤", ins: "≤", cls: "kp-op" },
+      { label: "4", ins: "4" }, { label: "5", ins: "5" }, { label: "6", ins: "6" }, { label: "×", ins: "*", cls: "kp-op" }, { label: ">", ins: ">", cls: "kp-op" }, { label: "≥", ins: "≥", cls: "kp-op" },
+      { label: "1", ins: "1" }, { label: "2", ins: "2" }, { label: "3", ins: "3" }, { label: "−", ins: "-", cls: "kp-op" }, { label: "=", ins: "=", cls: "kp-op" }, { label: "(", ins: "(" },
+      { label: "0", ins: "0" }, { label: ".", ins: "." }, { label: ",", ins: ", " }, { label: "+", ins: "+", cls: "kp-op" }, { label: "⌫", action: "backspace" }, { label: "↵", action: "enter", cls: "kp-accent" },
+    ],
+    trig: [
+      { label: "sin", ins: "sin(" }, { label: "cos", ins: "cos(" }, { label: "tan", ins: "tan(" }, { label: "csc", ins: "csc(" }, { label: "sec", ins: "sec(" }, { label: "cot", ins: "cot(" },
+      { label: "sin⁻¹", ins: "asin(" }, { label: "cos⁻¹", ins: "acos(" }, { label: "tan⁻¹", ins: "atan(" }, { label: "csc⁻¹", ins: "acsc(" }, { label: "sec⁻¹", ins: "asec(" }, { label: "cot⁻¹", ins: "acot(" },
+      { label: "sinh", ins: "sinh(" }, { label: "cosh", ins: "cosh(" }, { label: "tanh", ins: "tanh(" }, { label: "csch", ins: "csch(" }, { label: "sech", ins: "sech(" }, { label: "coth", ins: "coth(" },
+      { label: "asinh", ins: "asinh(" }, { label: "acosh", ins: "acosh(" }, { label: "atanh", ins: "atanh(" }, { label: "atan2", ins: "atan2(" }, { label: "deg°", ins: "°" }, { label: "π", ins: "π" },
+    ],
+    stats: [
+      { label: "hist", ins: "histogram(" }, { label: "box", ins: "boxplot(" }, { label: "dot", ins: "dotplot(" }, { label: "mean", ins: "mean(" }, { label: "median", ins: "median(" }, { label: "stdev", ins: "stdev(" },
+      { label: "stdevp", ins: "stdevp(" }, { label: "var", ins: "var(" }, { label: "IQR", ins: "iqr(" }, { label: "MAD", ins: "mad(" }, { label: "quant", ins: "quantile(" }, { label: "total", ins: "total(" },
+      { label: "min", ins: "min(" }, { label: "max", ins: "max(" }, { label: "corr", ins: "corr(" }, { label: "cov", ins: "cov(" }, { label: "sort", ins: "sort(" }, { label: "unique", ins: "unique(" },
+      { label: "reverse", ins: "reverse(" }, { label: "cumsum", ins: "cumsum(" }, { label: "join", ins: "join(" }, { label: "len", ins: "length(" }, { label: "[1…5]", ins: "[1...5]" }, { label: "{ : }", ins: "{x<0: -x, x}" },
+    ],
+    dist: [
+      { label: "normal", ins: "normaldist(0, 1, -1, 1)" }, { label: "nPDF", ins: "normalpdf(" }, { label: "nCDF", ins: "normalcdf(" }, { label: "invN", ins: "invnorm(" }, { label: "zscore", ins: "zscore(" }, { label: "erf", ins: "erf(" },
+      { label: "t-dist", ins: "tdist(10, -2, 2)" }, { label: "tPDF", ins: "tpdf(" }, { label: "tCDF", ins: "tcdf(" }, { label: "invT", ins: "invt(" }, { label: "χ²dist", ins: "chi2dist(4, 0, 9.49)" }, { label: "χ²CDF", ins: "chi2cdf(" },
+      { label: "binom", ins: "binomialdist(10, 0.5, 4, 7)" }, { label: "bPDF", ins: "binomialpdf(" }, { label: "bCDF", ins: "binomialcdf(" }, { label: "poisson", ins: "poissondist(4, 2, 6)" }, { label: "unif", ins: "uniformdist(0, 10, 2, 6)" }, { label: "expdist", ins: "expdist(1, 0, 2)" },
+      { label: "zTest", ins: "ztest(xbar, mu0, sigma, n)" }, { label: "tTest", ins: "ttest(" }, { label: "zInt", ins: "zinterval(xbar, sigma, n, 0.95)" }, { label: "tInt", ins: "tinterval(" }, { label: "1PropZ", ins: "propztest(x, n, p0)" }, { label: "χ²GOF", ins: "chi2gof(obs, exp)" },
+    ],
+    matrix: [
+      { label: "[[…]]", ins: "[[1, 2], [3, 4]]" }, { label: "matrix", ins: "matrix(" }, { label: "I(n)", ins: "identity(3)" }, { label: "det", ins: "det(" }, { label: "inv", ins: "inv(" }, { label: "Aᵀ", ins: "transpose(" },
+      { label: "rref", ins: "rref(" }, { label: "trace", ins: "trace(" }, { label: "dims", ins: "dims(" }, { label: "dot", ins: "dot(" }, { label: "cross", ins: "cross(" }, { label: "A⁻¹", ins: "^-1" },
+    ],
+    geom: [
+      { label: "dist", ins: "distance((0,0), (3,4))" }, { label: "midpt", ins: "midpoint((0,0), (4,2))" }, { label: "slope", ins: "slope((0,0), (2,4))" }, { label: "angle", ins: "angle((1,0), (0,0), (0,1))" }, { label: "poly", ins: "polygon((0,0), (3,0), (1,3))" }, { label: "seg", ins: "segment((0,0), (3,2))" },
+      { label: "circle", ins: "circle((0,0), 3)" }, { label: "vec", ins: "vector((0,0), (3,2))" }, { label: "gcd", ins: "gcd(" }, { label: "lcm", ins: "lcm(" }, { label: "mod", ins: "mod(" }, { label: "n!", ins: "!" },
+      { label: "nCr", ins: "nCr(" }, { label: "nPr", ins: "nPr(" }, { label: "prime?", ins: "isprime(" }, { label: "factors", ins: "factors(" }, { label: "pfact", ins: "primefactors(" }, { label: "floor", ins: "floor(" },
+      { label: "ceil", ins: "ceil(" }, { label: "round", ins: "round(" }, { label: "ln", ins: "ln(" }, { label: "log", ins: "log(" }, { label: "log₂", ins: "log2(" }, { label: "exp", ins: "exp(" },
+    ],
+    calc: [
+      { label: "d/dx", ins: "deriv(" }, { label: "f'(x)", ins: "f'(x)" }, { label: "∫ Area", ins: "int(sin(x), 0, pi)" }, { label: "∑", ins: "sum(k=1, 10, " }, { label: "∏", ins: "prod(k=1, 5, " }, { label: "∞", ins: "inf" },
+      { label: "ln", ins: "ln(" }, { label: "exp", ins: "exp(" }, { label: "√", ins: "sqrt(" }, { label: "∛", ins: "cbrt(" }, { label: "abs", ins: "abs(" }, { label: "sign", ins: "sign(" },
+    ],
+  };
+
+  // ── DOM References ───────────────────────────────────────────────────────
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("graph-canvas");
+  const renderer = new GraphRenderer(canvas);
+  const exprListEl = $("expression-list");
+  const sidebarEl = $("sidebar");
+  const graphPaneEl = $("graph-pane");
+  const graphTitleEl = $("graph-title");
+  const cursorReadoutEl = $("cursor-readout");
+  const angleIndicatorEl = $("angle-indicator");
+
+  // ── State ────────────────────────────────────────────────────────────────
+  let nextId = 1;
+  let colorCursor = 0;
+  let angleMode = "rad";
+  let theme = "light";
+  let focusedItemId = null;
+  let activeStyleItemId = null;
+  let tableCounter = 1;
+  let activeKeypadTab = "main";
+
+  let items = [];
+  let evalCache = { renderItems: [], evalCtx: { vars: {}, funcs: {}, angleMode: "rad" }, byId: {} };
+
+  let undoStack = [];
+  let redoStack = [];
+  let animRaf = null;
+  let lastAnimTime = 0;
+
+  // ── Test Lockdown State ──────────────────────────────────────────────────
+  const lockdown = {
+    active: false,
+    mode: "standalone", // "standalone" | "teacher"
+    studentName: "",
+    studentId: "",
+    localPin: "",
+    serverUrl: "",
+    joinCode: "",
+    startTime: 0,
+    focusLostCount: 0,
+    restrictions: { regression: false, calculus: false, dist: false },
+    timerHandle: null,
+    heartbeatHandle: null,
+  };
+
+  function postNativeLockdown(locked) {
+    try {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.lockdown) {
+        window.webkit.messageHandlers.lockdown.postMessage({ locked: Boolean(locked) });
+      }
+    } catch (_) {}
+  }
+
+  function formatElapsed(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+  }
+
+  function activateLockdown(cfg) {
+    Object.assign(lockdown, cfg, {
+      active: true,
+      startTime: Date.now(),
+      focusLostCount: 0,
+    });
+    $("lockdown-banner").classList.remove("hidden");
+    $("lock-student-label").textContent = lockdown.studentName ? `• ${lockdown.studentName}` : "";
+    $("lock-warnings").textContent = "";
+    $("lock-conn").textContent = lockdown.mode === "teacher" ? "Connecting…" : "Local PIN";
+    document.querySelector(".topbar").style.visibility = "hidden";
+    postNativeLockdown(true);
+
+    // Clear previous work if starting fresh? Keep canvas clean or keep student work; just recompute restrictions.
+    recomputeAll();
+    renderExpressionList();
+    requestDraw();
+
+    if (lockdown.timerHandle) clearInterval(lockdown.timerHandle);
+    lockdown.timerHandle = setInterval(() => {
+      $("lock-timer").textContent = formatElapsed(Date.now() - lockdown.startTime);
+    }, 1000);
+
+    if (lockdown.mode === "teacher") {
+      sendHeartbeat();
+      if (lockdown.heartbeatHandle) clearInterval(lockdown.heartbeatHandle);
+      lockdown.heartbeatHandle = setInterval(sendHeartbeat, 3000);
+    }
+  }
+
+  function deactivateLockdown() {
+    if (lockdown.mode === "teacher" && lockdown.serverUrl && lockdown.studentId) {
+      fetch(`${lockdown.serverUrl}/api/student/exit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentId: lockdown.studentId, joinCode: lockdown.joinCode }),
+      }).catch(() => {});
+    }
+    lockdown.active = false;
+    lockdown.restrictions = { regression: false, calculus: false, dist: false };
+    if (lockdown.timerHandle) { clearInterval(lockdown.timerHandle); lockdown.timerHandle = null; }
+    if (lockdown.heartbeatHandle) { clearInterval(lockdown.heartbeatHandle); lockdown.heartbeatHandle = null; }
+    $("lockdown-banner").classList.add("hidden");
+    $("unlock-modal").classList.add("hidden");
+    document.querySelector(".topbar").style.visibility = "visible";
+    postNativeLockdown(false);
+    recomputeAll();
+    renderExpressionList();
+    requestDraw();
+  }
+
+  async function sendHeartbeat() {
+    if (!lockdown.active || lockdown.mode !== "teacher") return;
+    try {
+      const exprCount = items.filter((it) => it.type === "expr" && it.expr.trim()).length;
+      const res = await fetch(`${lockdown.serverUrl}/api/heartbeat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: lockdown.studentId,
+          joinCode: lockdown.joinCode,
+          name: lockdown.studentName,
+          exprCount,
+          focusLost: lockdown.focusLostCount,
+          focused: document.hasFocus(),
+        }),
+      });
+      const data = await res.json();
+      $("lock-conn").textContent = "● Connected";
+      if (data.message) {
+        alert(`Message from teacher: ${data.message}`);
+      }
+      if (data.unlock) {
+        deactivateLockdown();
+      }
+    } catch (_) {
+      $("lock-conn").textContent = "○ Offline (retrying…)";
+    }
+  }
+
+  window.addEventListener("blur", () => {
+    if (!lockdown.active) return;
+    lockdown.focusLostCount++;
+    $("lock-warnings").textContent = `Focus lost: ${lockdown.focusLostCount}`;
+    if (lockdown.mode === "teacher") sendHeartbeat();
+  });
+
+  // Expose check for native macOS app close/quit interception
+  window.__offlineGraphIsLocked = () => lockdown.active;
+  window.__offlineGraphPromptUnlock = () => {
+    if (!lockdown.active) return;
+    $("unlock-error").textContent = "";
+    $("unlock-code-input").value = "";
+    $("unlock-modal").classList.remove("hidden");
+    $("unlock-code-input").focus();
+  };
+
+  // Wire Test Mode setup & unlock modal
+  $("btn-test-mode").onclick = () => {
+    $("test-setup-error").textContent = "";
+    const urlInput = $("test-server-url");
+    try {
+      const remembered = localStorage.getItem("offline_graph_server_url");
+      if (location.protocol.startsWith("http")) {
+        urlInput.value = location.origin;
+      } else if (remembered) {
+        urlInput.value = remembered;
+      }
+    } catch (_) {}
+    $("test-modal").classList.remove("hidden");
+  };
+  $("test-mode-type").onchange = () => {
+    const isTeacher = $("test-mode-type").value === "teacher";
+    $("teacher-fields").classList.toggle("hidden", !isTeacher);
+    $("field-local-pin").classList.toggle("hidden", isTeacher);
+  };
+  $("btn-test-cancel").onclick = () => $("test-modal").classList.add("hidden");
+  $("btn-test-start").onclick = async () => {
+    const name = $("test-student-name").value.trim() || "Student";
+    const mode = $("test-mode-type").value;
+    const restrictions = {
+      regression: $("rest-regression").checked,
+      calculus: $("rest-calculus").checked,
+      dist: $("rest-dist").checked,
+    };
+
+    if (mode === "standalone") {
+      const pin = $("test-local-pin").value.trim();
+      if (!pin) { $("test-setup-error").textContent = "Please set a Teacher Unlock Code."; return; }
+      $("test-modal").classList.add("hidden");
+      activateLockdown({ mode: "standalone", studentName: name, localPin: pin, restrictions });
+    } else {
+      const serverUrl = $("test-server-url").value.trim().replace(/\/+$/, "");
+      const joinCode = $("test-join-code").value.trim();
+      if (!serverUrl || !joinCode) {
+        $("test-setup-error").textContent = "Enter both Teacher Server URL and Join Code.";
+        return;
+      }
+      try {
+        try { localStorage.setItem("offline_graph_server_url", serverUrl); } catch (_) {}
+        const res = await fetch(`${serverUrl}/api/join`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, joinCode }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.studentId) {
+          $("test-setup-error").textContent = data.error || "Could not join session.";
+          return;
+        }
+        $("test-modal").classList.add("hidden");
+        activateLockdown({
+          mode: "teacher",
+          studentName: name,
+          studentId: data.studentId,
+          serverUrl,
+          joinCode,
+          restrictions: Object.assign(restrictions, data.restrictions || {}),
+        });
+      } catch (err) {
+        $("test-setup-error").textContent = "Cannot reach teacher server (check URL & local Wi-Fi).";
+      }
+    }
+  };
+
+  $("btn-unlock-open").onclick = window.__offlineGraphPromptUnlock;
+  $("btn-unlock-cancel").onclick = () => $("unlock-modal").classList.add("hidden");
+  $("unlock-code-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") $("btn-unlock-confirm").click();
+  });
+  $("btn-unlock-confirm").onclick = async () => {
+    const code = $("unlock-code-input").value.trim();
+    if (!code) { $("unlock-error").textContent = "Enter the unlock code."; return; }
+    if (lockdown.mode === "standalone") {
+      if (code === lockdown.localPin) {
+        deactivateLockdown();
+      } else {
+        $("unlock-error").textContent = "Incorrect unlock code.";
+      }
+    } else {
+      try {
+        const res = await fetch(`${lockdown.serverUrl}/api/verify-unlock`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ joinCode: lockdown.joinCode, studentId: lockdown.studentId, unlockCode: code }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          deactivateLockdown();
+        } else {
+          $("unlock-error").textContent = data.error || "Incorrect teacher unlock code.";
+        }
+      } catch (_) {
+        $("unlock-error").textContent = "Could not reach teacher server.";
+      }
+    }
+  };
+
+  function pickColor() {
+    const c = COLORS[colorCursor % COLORS.length];
+    colorCursor++;
+    return c;
+  }
+
+  function makeItem(spec = {}) {
+    const type = spec.type || "expr";
+    const id = spec.id || `item_${nextId++}`;
+    if (type === "note") {
+      return { id, type: "note", text: spec.text || "", folderId: spec.folderId || null };
+    }
+    if (type === "folder") {
+      return { id, type: "folder", title: spec.title || "Folder", collapsed: Boolean(spec.collapsed), visible: spec.visible !== false };
+    }
+    if (type === "table") {
+      const idx = tableCounter++;
+      return {
+        id,
+        type: "table",
+        xCol: spec.xCol || `x${idx}`,
+        yCol: spec.yCol || `y${idx}`,
+        rows: spec.rows ? spec.rows.map((r) => ({ x: String(r.x), y: String(r.y) })) : [{ x: "0", y: "0" }, { x: "1", y: "1" }, { x: "2", y: "4" }],
+        color: spec.color || pickColor(),
+        visible: spec.visible !== false,
+        connectPoints: Boolean(spec.connectPoints),
+        showLabel: Boolean(spec.showLabel),
+        showStats: Boolean(spec.showStats),
+        pointSize: spec.pointSize || 5.2,
+        lineStyle: spec.lineStyle || "solid",
+        lineWidth: spec.lineWidth || 2.2,
+        opacity: spec.opacity ?? 0.92,
+        folderId: spec.folderId || null,
+      };
+    }
+    return {
+      id,
+      type: "expr",
+      expr: spec.expr || "",
+      color: spec.color || pickColor(),
+      visible: spec.visible !== false,
+      lineStyle: spec.lineStyle || "solid",
+      lineWidth: spec.lineWidth || 2.6,
+      opacity: spec.opacity ?? 0.92,
+      pointSize: spec.pointSize || 5.5,
+      connectPoints: Boolean(spec.connectPoints),
+      showLabel: Boolean(spec.showLabel),
+      showResiduals: Boolean(spec.showResiduals),
+      tMin: spec.tMin ?? 0,
+      tMax: spec.tMax ?? Math.PI * 2,
+      slider: spec.slider ? Object.assign({ min: -10, max: 10, step: 0.1, playing: false, dir: 1 }, spec.slider) : null,
+      folderId: spec.folderId || null,
+    };
+  }
+
+  function snapshot() {
+    return JSON.stringify({
+      title: graphTitleEl.value,
+      theme,
+      angleMode,
+      viewport: renderer.viewport,
+      options: renderer.options,
+      items: items.map((it) => {
+        const clone = JSON.parse(JSON.stringify(it));
+        if (clone.slider) clone.slider.playing = false;
+        return clone;
+      }),
+    });
+  }
+
+  function pushUndo() {
+    const snap = snapshot();
+    if (undoStack[undoStack.length - 1] === snap) return;
+    undoStack.push(snap);
+    if (undoStack.length > 60) undoStack.shift();
+    redoStack.length = 0;
+    updateUndoRedoButtons();
+  }
+
+  function restoreSnapshot(snap) {
+    const data = JSON.parse(snap);
+    graphTitleEl.value = data.title || "Untitled Graph";
+    setTheme(data.theme || "light", false);
+    angleMode = data.angleMode || "rad";
+    syncAngleUI();
+    if (data.viewport) renderer.viewport = Object.assign({}, data.viewport);
+    if (data.options) Object.assign(renderer.options, data.options);
+    syncSettingsUI();
+    items = (data.items || []).map(makeItem);
+    if (!items.length) items.push(makeItem({ type: "expr", expr: "" }));
+    recomputeAll();
+    renderExpressionList();
+    requestDraw();
+    saveToStorage();
+  }
+
+  function updateUndoRedoButtons() {
+    $("btn-undo").disabled = undoStack.length === 0;
+    $("btn-redo").disabled = redoStack.length === 0;
+  }
+
+  function saveToStorage() {
+    try {
+      localStorage.setItem(STORAGE_KEY, snapshot());
+    } catch (_) {}
+  }
+
+  // ── Compilation & Evaluation Pipeline ────────────────────────────────────
+  function isFolderHidden(item) {
+    if (!item.folderId) return false;
+    const folder = items.find((f) => f.id === item.folderId);
+    return folder ? !folder.visible : false;
+  }
+
+  function recomputeAll() {
+    const vars = {};
+    const funcs = {};
+    const byId = {};
+    const renderItems = [];
+
+    // Pass 1: Gather table columns as numeric arrays so expressions/regressions can reference them.
+    for (const item of items) {
+      if (item.type !== "table") continue;
+      const xs = [];
+      const ys = [];
+      const pts = [];
+      for (const r of item.rows) {
+        const xv = parseFloat(r.x);
+        const yv = parseFloat(r.y);
+        if (Number.isFinite(xv)) xs.push(xv);
+        if (Number.isFinite(yv)) ys.push(yv);
+        if (Number.isFinite(xv) && Number.isFinite(yv)) pts.push({ x: xv, y: yv });
+      }
+      vars[item.xCol] = xs;
+      vars[item.yCol] = ys;
+      byId[item.id] = { kind: "table", points: pts };
+      if (item.visible && !isFolderHidden(item)) {
+        renderItems.push({ item, parsed: { kind: "table" }, points: pts });
+      }
+    }
+
+    // Pass 2: Pre-register user-defined variable and function names for smart lexing.
+    const knownVarNames = new Set(Object.keys(vars));
+    const knownFuncNames = new Set();
+    for (const item of items) {
+      if (item.type !== "expr" || !item.expr.trim()) continue;
+      const norm = M.normalizeInput(item.expr);
+      const fnMatch = /^([a-zA-Z_]\w*)\s*\(([^)]*)\)\s*=/.exec(norm);
+      if (fnMatch && !M.BUILTIN_FUNCS.has(fnMatch[1])) knownFuncNames.add(fnMatch[1]);
+      const varMatch = /^([a-zA-Z_]\w*)\s*=/.exec(norm);
+      if (varMatch && !["x", "y", "r", "theta", "t"].includes(varMatch[1]) && !Object.prototype.hasOwnProperty.call(M.CONSTANTS, varMatch[1])) {
+        knownVarNames.add(varMatch[1]);
+      }
+    }
+
+    const evalCtx = { vars, funcs, angleMode };
+
+    // Pass 3: Parse expressions and register function/variable definitions.
+    const parsedList = [];
+    for (const item of items) {
+      if (item.type !== "expr") continue;
+      if (!item.expr.trim()) {
+        byId[item.id] = { kind: "empty" };
+        continue;
+      }
+      try {
+        const parsed = M.parseStatement(item.expr, knownVarNames, knownFuncNames);
+        if (parsed.kind === "func_def") {
+          funcs[parsed.name] = { params: parsed.params, body: parsed.bodyAst };
+        }
+        parsedList.push({ item, parsed });
+      } catch (err) {
+        byId[item.id] = { kind: "error", error: err.message };
+      }
+    }
+
+    // Pass 4: Evaluate variable assignments (iteratively so out-of-order definitions resolve).
+    for (let pass = 0; pass < 3; pass++) {
+      for (const { item, parsed } of parsedList) {
+        if (parsed.kind === "var_assign") {
+          try {
+            const val = M.evalNode(parsed.ast, {}, evalCtx);
+            if (Array.isArray(val) || Number.isFinite(val)) {
+              vars[parsed.name] = val;
+            }
+          } catch (_) {}
+        }
+      }
+    }
+
+    // Pass 5: Build render entries, numeric results, symbolic derivatives, regressions, missing sliders.
+    for (const { item, parsed } of parsedList) {
+      const info = { kind: parsed.kind, parsed, result: null, missingSliders: [], regression: null, derivHint: null, error: null };
+
+      try {
+        if (parsed.kind === "var_assign") {
+          const val = vars[parsed.name];
+          info.result = val;
+          if (typeof val === "number" && Number.isFinite(val) && !item.slider) {
+            item.slider = { min: -10, max: 10, step: 0.1, playing: false, dir: 1 };
+            if (Math.abs(val) > 10) {
+              const span = Math.ceil(Math.abs(val) * 2);
+              item.slider.min = -span;
+              item.slider.max = span;
+            }
+          }
+        } else if (parsed.kind === "value") {
+          info.result = M.evalNode(parsed.ast, {}, evalCtx);
+        } else if (parsed.kind === "integral_area") {
+          if (lockdown.active && lockdown.restrictions.calculus) {
+            info.error = "Calculus disabled during Test Mode";
+            byId[item.id] = info;
+            continue;
+          }
+          info.result = M.evalNode(parsed.ast, {}, evalCtx);
+          if (item.visible && !isFolderHidden(item)) renderItems.push({ item, parsed });
+        } else if (
+          parsed.kind === "histogram" || parsed.kind === "boxplot" || parsed.kind === "dotplot" ||
+          parsed.kind === "normaldist" || parsed.kind === "tdist" || parsed.kind === "binomialdist" ||
+          parsed.kind === "poissondist" || parsed.kind === "uniformdist" || parsed.kind === "expdist" || parsed.kind === "chi2dist" ||
+          parsed.kind === "geometry"
+        ) {
+          if (lockdown.active && lockdown.restrictions.dist && parsed.kind !== "geometry" && parsed.kind !== "histogram" && parsed.kind !== "boxplot" && parsed.kind !== "dotplot") {
+            info.error = "Distributions disabled during Test Mode";
+            byId[item.id] = info;
+            continue;
+          }
+          // Compute probability readout for shaded distributions
+          if (parsed.kind === "normaldist" && parsed.args.length >= 4) {
+            const mu = M.evalNode(parsed.args[0], {}, evalCtx);
+            const sd = M.evalNode(parsed.args[1], {}, evalCtx);
+            const lo = M.evalNode(parsed.args[2], {}, evalCtx);
+            const hi = M.evalNode(parsed.args[3], {}, evalCtx);
+            info.result = M.normalCdf(hi, mu, sd) - M.normalCdf(lo, mu, sd);
+          } else if (parsed.kind === "tdist" && parsed.args.length >= 3) {
+            const df = M.evalNode(parsed.args[0], {}, evalCtx);
+            const lo = M.evalNode(parsed.args[1], {}, evalCtx);
+            const hi = M.evalNode(parsed.args[2], {}, evalCtx);
+            info.result = M.tCdf(lo, hi, df);
+          } else if (parsed.kind === "binomialdist" && parsed.args.length >= 4) {
+            const n = M.evalNode(parsed.args[0], {}, evalCtx);
+            const p = M.evalNode(parsed.args[1], {}, evalCtx);
+            const lo = M.evalNode(parsed.args[2], {}, evalCtx);
+            const hi = M.evalNode(parsed.args[3], {}, evalCtx);
+            let s = 0;
+            for (let k = Math.max(0, Math.ceil(lo)); k <= Math.min(Math.round(n), Math.floor(hi)); k++) s += M.binomialPdf(k, n, p);
+            info.result = s;
+          } else if (parsed.kind === "poissondist" && parsed.args.length >= 3) {
+            const lam = M.evalNode(parsed.args[0], {}, evalCtx);
+            const lo = M.evalNode(parsed.args[1], {}, evalCtx);
+            const hi = M.evalNode(parsed.args[2], {}, evalCtx);
+            let s = 0;
+            for (let k = Math.max(0, Math.ceil(lo)); k <= Math.floor(hi); k++) s += M.poissonPdf(k, lam);
+            info.result = s;
+          } else if (parsed.kind === "uniformdist" && parsed.args.length >= 4) {
+            const a = M.evalNode(parsed.args[0], {}, evalCtx);
+            const b = M.evalNode(parsed.args[1], {}, evalCtx);
+            const lo = M.evalNode(parsed.args[2], {}, evalCtx);
+            const hi = M.evalNode(parsed.args[3], {}, evalCtx);
+            info.result = M.uniformCdf(hi, a, b) - M.uniformCdf(lo, a, b);
+          } else if (parsed.kind === "expdist" && parsed.args.length >= 3) {
+            const lam = M.evalNode(parsed.args[0], {}, evalCtx);
+            const lo = M.evalNode(parsed.args[1], {}, evalCtx);
+            const hi = M.evalNode(parsed.args[2], {}, evalCtx);
+            info.result = M.expCdf(hi, lam) - M.expCdf(lo, lam);
+          } else if (parsed.kind === "chi2dist" && parsed.args.length >= 3) {
+            const df = M.evalNode(parsed.args[0], {}, evalCtx);
+            const lo = M.evalNode(parsed.args[1], {}, evalCtx);
+            const hi = M.evalNode(parsed.args[2], {}, evalCtx);
+            info.result = M.chi2Cdf(hi, df) - M.chi2Cdf(lo, df);
+          }
+          if (item.visible && !isFolderHidden(item)) renderItems.push({ item, parsed });
+        } else if (parsed.kind === "func_def") {
+          if (parsed.params.length === 1 && item.visible && !isFolderHidden(item)) {
+            renderItems.push({
+              item,
+              parsed: { kind: "explicit_y", ast: parsed.bodyAst, restrictionAst: parsed.restrictionAst },
+            });
+          }
+        } else if (parsed.kind === "regression") {
+          if (lockdown.active && lockdown.restrictions.regression) {
+            info.error = "Regressions disabled during Test Mode";
+            byId[item.id] = info;
+            continue;
+          }
+          const reg = M.solveRegression(parsed.lhsAst, parsed.rhsAst, evalCtx);
+          info.regression = reg;
+          if (!reg.isScalar && item.visible && !isFolderHidden(item)) {
+            renderItems.push({
+              item,
+              parsed: {
+                kind: "regression_curve",
+                rhsAst: parsed.rhsAst,
+                params: reg.params,
+                xVarName: reg.xVarName,
+                residuals: reg.residuals,
+                restrictionAst: parsed.restrictionAst,
+              },
+            });
+          }
+        } else {
+          // Detect undefined free variables to suggest sliders!
+          const used = new Set();
+          [parsed.ast, parsed.lhsAst, parsed.rhsAst, parsed.lowAst, parsed.hiAst, parsed.xAst, parsed.yAst, parsed.restrictionAst].forEach((n) => {
+            if (n) M.collectIdents(n, used);
+          });
+          const builtins = new Set(["x", "y", "r", "theta", "t"]);
+          for (const id of used) {
+            if (
+              !builtins.has(id) &&
+              !Object.prototype.hasOwnProperty.call(M.CONSTANTS, id) &&
+              !Object.prototype.hasOwnProperty.call(vars, id) &&
+              !Object.prototype.hasOwnProperty.call(funcs, id) &&
+              !M.BUILTIN_FUNCS.has(id)
+            ) {
+              info.missingSliders.push(id);
+            }
+          }
+
+          if (parsed.kind === "explicit_y") {
+            const sd = M.symbolicDerivative(parsed.ast, "x");
+            if (sd && M.astToString(sd).length <= 42) info.derivHint = M.astToString(sd);
+          }
+
+          if (item.visible && !isFolderHidden(item) && info.missingSliders.length === 0) {
+            renderItems.push({ item, parsed });
+          }
+        }
+      } catch (err) {
+        info.error = err.message;
+      }
+
+      byId[item.id] = info;
+    }
+
+    evalCache = { renderItems, evalCtx, byId };
+  }
+
+  function requestDraw() {
+    renderer.render(evalCache);
+  }
+
+  // ── UI Rendering ─────────────────────────────────────────────────────────
+  function formatResultValue(v) {
+    if (Array.isArray(v)) {
+      if (v.length > 8) return `[${v.slice(0, 6).map((x) => M.formatNumber(x, 3)).join(", ")}, …] (${v.length})`;
+      return `[${v.map((x) => (x && x.__point ? `(${M.formatNumber(x.x, 3)}, ${M.formatNumber(x.y, 3)})` : M.formatNumber(x, 3))).join(", ")}]`;
+    }
+    return M.formatNumber(v, 5);
+  }
+
+  function updateRowMeta(item) {
+    const metaEl = document.querySelector(`[data-meta="${item.id}"]`);
+    if (!metaEl) return;
+    metaEl.innerHTML = "";
+    const info = evalCache.byId[item.id];
+    if (!info || info.kind === "empty") return;
+
+    if (info.error) {
+      const err = document.createElement("span");
+      err.className = "expr-error";
+      err.textContent = info.error;
+      metaEl.appendChild(err);
+      return;
+    }
+
+    if (info.kind === "value" && info.result !== null) {
+      if (M.isMatrix(info.result)) {
+        const card = document.createElement("div");
+        card.className = "matrix-card";
+        card.style.gridTemplateColumns = `repeat(${info.result[0].length}, auto)`;
+        card.innerHTML = info.result
+          .flat()
+          .map((v) => `<span>${M.formatNumber(v, 3)}</span>`)
+          .join("");
+        metaEl.appendChild(card);
+      } else if (info.result && info.result.__result === "stats") {
+        const box = document.createElement("div");
+        box.className = "reg-summary";
+        const body = Object.entries(info.result.fields)
+          .map(([k, v]) => `<strong>${k}</strong> = ${M.formatNumber(v, 4)}`)
+          .join(" &nbsp; ");
+        box.innerHTML = `<div><strong>${info.result.label}</strong></div><div>${body}</div>`;
+        metaEl.appendChild(box);
+      } else if (info.result && info.result.__point) {
+        const res = document.createElement("span");
+        res.className = "expr-result";
+        res.textContent = `= (${M.formatNumber(info.result.x, 4)}, ${M.formatNumber(info.result.y, 4)})`;
+        metaEl.appendChild(res);
+      } else {
+        const res = document.createElement("span");
+        res.className = "expr-result";
+        res.textContent = `= ${formatResultValue(info.result)}`;
+        metaEl.appendChild(res);
+      }
+    } else if (info.kind === "integral_area" && info.result !== null) {
+      const res = document.createElement("span");
+      res.className = "expr-result";
+      res.textContent = `∫ = ${M.formatNumber(info.result, 6)}`;
+      metaEl.appendChild(res);
+    } else if (
+      (info.kind === "normaldist" || info.kind === "tdist" || info.kind === "binomialdist" ||
+       info.kind === "poissondist" || info.kind === "uniformdist" || info.kind === "expdist" || info.kind === "chi2dist") &&
+      info.result !== null
+    ) {
+      const res = document.createElement("span");
+      res.className = "expr-result";
+      res.textContent = `P = ${M.formatNumber(info.result, 5)} (${(info.result * 100).toFixed(2)}%)`;
+      metaEl.appendChild(res);
+    } else if (info.kind === "var_assign" && info.result !== null) {
+      const res = document.createElement("span");
+      res.className = "expr-result";
+      res.textContent = `= ${formatResultValue(info.result)}`;
+      metaEl.appendChild(res);
+    } else if (info.regression) {
+      const box = document.createElement("div");
+      box.className = "reg-summary";
+      const paramsStr = Object.entries(info.regression.params)
+        .map(([k, v]) => `<strong>${k}</strong> = ${M.formatNumber(v, 4)}`)
+        .join(" &nbsp; ");
+      box.innerHTML =
+        `<div>${paramsStr}</div>` +
+        `<div><strong>R²</strong> = ${M.formatNumber(info.regression.r2, 5)} &nbsp; <strong>RMSE</strong> = ${M.formatNumber(info.regression.rmse, 4)}</div>`;
+
+      const regAct = document.createElement("div");
+      regAct.className = "reg-actions";
+      const lbl = document.createElement("label");
+      lbl.className = "toggle-row";
+      lbl.style.fontSize = "11.5px";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = Boolean(item.showResiduals);
+      cb.onchange = () => {
+        item.showResiduals = cb.checked;
+        requestDraw();
+        saveToStorage();
+      };
+      lbl.append(cb, document.createTextNode("Plot residuals"));
+      regAct.appendChild(lbl);
+      box.appendChild(regAct);
+      metaEl.appendChild(box);
+    }
+
+    if (info.missingSliders && info.missingSliders.length > 0) {
+      const btn = document.createElement("button");
+      btn.className = "mini-btn";
+      btn.textContent = `Add slider: ${info.missingSliders.join(", ")}`;
+      btn.addEventListener("click", () => {
+        pushUndo();
+        const idx = items.findIndex((x) => x.id === item.id);
+        const toAdd = info.missingSliders.map((name) =>
+          makeItem({ type: "expr", expr: `${name} = 1`, slider: { min: -10, max: 10, step: 0.1 } })
+        );
+        items.splice(idx + 1, 0, ...toAdd);
+        recomputeAll();
+        renderExpressionList();
+        requestDraw();
+        saveToStorage();
+      });
+      metaEl.appendChild(btn);
+    }
+  }
+
+  function renderExpressionList() {
+    exprListEl.innerHTML = "";
+    let num = 1;
+    let currentFolder = null;
+
+    for (const item of items) {
+      if (item.type === "folder") {
+        currentFolder = item;
+        const row = document.createElement("div");
+        row.className = "expr-row folder-row";
+        row.dataset.id = item.id;
+
+        const gutter = document.createElement("div");
+        gutter.className = "expr-gutter";
+        const toggle = document.createElement("button");
+        toggle.className = "folder-toggle";
+        toggle.textContent = item.collapsed ? "▸" : "▾";
+        toggle.title = "Collapse / expand folder";
+        toggle.onclick = () => {
+          item.collapsed = !item.collapsed;
+          renderExpressionList();
+          saveToStorage();
+        };
+        gutter.appendChild(toggle);
+        row.appendChild(gutter);
+
+        const body = document.createElement("div");
+        body.className = "expr-body";
+        const line = document.createElement("div");
+        line.className = "expr-input-line";
+        const titleInput = document.createElement("input");
+        titleInput.className = "folder-title";
+        titleInput.value = item.title;
+        titleInput.oninput = () => { item.title = titleInput.value; saveToStorage(); };
+        const del = document.createElement("button");
+        del.className = "delete-btn";
+        del.textContent = "✕";
+        del.onclick = () => deleteItem(item.id);
+        line.append(titleInput, del);
+        body.appendChild(line);
+        row.appendChild(body);
+        exprListEl.appendChild(row);
+        continue;
+      }
+
+      if (item.folderId && currentFolder && currentFolder.id === item.folderId && currentFolder.collapsed) {
+        continue;
+      }
+
+      const row = document.createElement("div");
+      row.className = "expr-row";
+      if (item.id === focusedItemId) row.classList.add("focused");
+      if (item.folderId) row.classList.add("in-folder");
+      row.dataset.id = item.id;
+
+      // Gutter
+      const gutter = document.createElement("div");
+      gutter.className = "expr-gutter";
+      const numEl = document.createElement("span");
+      numEl.className = "row-num";
+      numEl.textContent = String(num++);
+      gutter.appendChild(numEl);
+
+      if (item.type === "expr" || item.type === "table") {
+        const dot = document.createElement("button");
+        dot.className = "color-dot" + (item.visible ? "" : " hidden-curve");
+        dot.style.background = item.visible ? item.color : "transparent";
+        dot.style.borderColor = item.color;
+        dot.title = "Click: hide/show · Shift+Click or right-click: style options";
+        dot.onclick = (e) => {
+          if (e.shiftKey) {
+            openStylePopover(item, dot);
+            return;
+          }
+          item.visible = !item.visible;
+          dot.classList.toggle("hidden-curve", !item.visible);
+          dot.style.background = item.visible ? item.color : "transparent";
+          recomputeAll();
+          requestDraw();
+          saveToStorage();
+        };
+        dot.oncontextmenu = (e) => {
+          e.preventDefault();
+          openStylePopover(item, dot);
+        };
+        gutter.appendChild(dot);
+
+        // Small style trigger button on hover
+        const stBtn = document.createElement("button");
+        stBtn.className = "mini-btn";
+        stBtn.style.cssText = "padding:0 4px;font-size:9px;border:none;background:transparent;";
+        stBtn.title = "Color & line style";
+        stBtn.textContent = "•••";
+        stBtn.onclick = () => openStylePopover(item, dot);
+        gutter.appendChild(stBtn);
+      } else if (item.type === "note") {
+        const icon = document.createElement("span");
+        icon.textContent = "“ ”";
+        icon.style.cssText = "font-weight:700;color:var(--text-muted);font-size:13px;margin-top:6px;";
+        gutter.appendChild(icon);
+      }
+      row.appendChild(gutter);
+
+      // Body
+      const body = document.createElement("div");
+      body.className = "expr-body";
+
+      if (item.type === "note") {
+        const line = document.createElement("div");
+        line.className = "expr-input-line";
+        const ta = document.createElement("textarea");
+        ta.className = "note-input";
+        ta.rows = Math.max(1, item.text.split("\n").length);
+        ta.placeholder = "Write a note…";
+        ta.value = item.text;
+        ta.oninput = () => {
+          item.text = ta.value;
+          ta.rows = Math.max(1, item.text.split("\n").length);
+          saveToStorage();
+        };
+        const del = document.createElement("button");
+        del.className = "delete-btn";
+        del.textContent = "✕";
+        del.onclick = () => deleteItem(item.id);
+        line.append(ta, del);
+        body.appendChild(line);
+      } else if (item.type === "table") {
+        const header = document.createElement("div");
+        header.className = "expr-input-line";
+        const title = document.createElement("span");
+        title.className = "expr-tag";
+        title.textContent = `Table (${item.xCol}, ${item.yCol})`;
+        title.style.flex = "1";
+        const del = document.createElement("button");
+        del.className = "delete-btn";
+        del.textContent = "✕";
+        del.onclick = () => deleteItem(item.id);
+        header.append(title, del);
+        body.appendChild(header);
+
+        const tbl = document.createElement("table");
+        tbl.className = "data-table";
+        tbl.innerHTML = `<thead><tr><th>${item.xCol}</th><th>${item.yCol}</th><th></th></tr></thead>`;
+        const tbody = document.createElement("tbody");
+        item.rows.forEach((r, rIdx) => {
+          const tr = document.createElement("tr");
+          const tdX = document.createElement("td");
+          const inX = document.createElement("input");
+          inX.type = "text";
+          inX.value = r.x;
+          inX.oninput = () => { r.x = inX.value; recomputeAll(); requestDraw(); saveToStorage(); updateAllMeta(); };
+          tdX.appendChild(inX);
+
+          const tdY = document.createElement("td");
+          const inY = document.createElement("input");
+          inY.type = "text";
+          inY.value = r.y;
+          inY.oninput = () => { r.y = inY.value; recomputeAll(); requestDraw(); saveToStorage(); updateAllMeta(); };
+          tdY.appendChild(inY);
+
+          const tdD = document.createElement("td");
+          const rm = document.createElement("button");
+          rm.className = "mini-btn";
+          rm.style.cssText = "border:none;background:transparent;padding:0 4px;";
+          rm.textContent = "×";
+          rm.onclick = () => {
+            item.rows.splice(rIdx, 1);
+            recomputeAll();
+            renderExpressionList();
+            requestDraw();
+            saveToStorage();
+          };
+          tdD.appendChild(rm);
+          tr.append(tdX, tdY, tdD);
+          tbody.appendChild(tr);
+        });
+        tbl.appendChild(tbody);
+        body.appendChild(tbl);
+
+        const actions = document.createElement("div");
+        actions.className = "table-actions";
+        const addRowBtn = document.createElement("button");
+        addRowBtn.className = "mini-btn";
+        addRowBtn.textContent = "+ Row";
+        addRowBtn.onclick = () => {
+          const last = item.rows[item.rows.length - 1];
+          const nx = last && Number.isFinite(parseFloat(last.x)) ? parseFloat(last.x) + 1 : item.rows.length;
+          item.rows.push({ x: String(nx), y: "" });
+          renderExpressionList();
+          saveToStorage();
+        };
+
+        const regSel = document.createElement("select");
+        regSel.className = "reg-select";
+        regSel.title = "Fit a regression model to this table";
+        const models = [
+          ["", "Fit regression…"],
+          [`${item.yCol} ~ m*${item.xCol} + b`, "Linear Regression (mx + b)"],
+          [`${item.yCol} ~ a*${item.xCol}^2 + b*${item.xCol} + c`, "Quadratic Regression"],
+          [`${item.yCol} ~ a*${item.xCol}^3 + b*${item.xCol}^2 + c*${item.xCol} + d`, "Cubic Regression"],
+          [`${item.yCol} ~ a*${item.xCol}^4 + b*${item.xCol}^3 + c*${item.xCol}^2 + d*${item.xCol} + f`, "Quartic Regression"],
+          [`${item.yCol} ~ a*exp(b*${item.xCol})`, "Exponential Regression"],
+          [`${item.yCol} ~ a*ln(${item.xCol}) + b`, "Logarithmic Regression"],
+          [`${item.yCol} ~ a*${item.xCol}^b`, "Power Regression"],
+          [`${item.yCol} ~ L/(1 + exp(-k*(${item.xCol} - x0)))`, "Logistic Regression"],
+          [`${item.yCol} ~ a*sin(b*${item.xCol} + c) + d`, "Sinusoidal Regression"],
+        ];
+        for (const [val, label] of models) {
+          const opt = document.createElement("option");
+          opt.value = val; opt.textContent = label;
+          regSel.appendChild(opt);
+        }
+        regSel.onchange = () => {
+          if (!regSel.value) return;
+          pushUndo();
+          const idx = items.findIndex((x) => x.id === item.id);
+          items.splice(idx + 1, 0, makeItem({ type: "expr", expr: regSel.value, showResiduals: true }));
+          regSel.value = "";
+          recomputeAll();
+          renderExpressionList();
+          requestDraw();
+          saveToStorage();
+        };
+
+        const statsBtn = document.createElement("button");
+        statsBtn.className = "mini-btn";
+        statsBtn.textContent = item.showStats ? "Hide stats" : "Stats";
+        statsBtn.onclick = () => {
+          item.showStats = !item.showStats;
+          renderExpressionList();
+          saveToStorage();
+        };
+
+        const connBtn = document.createElement("button");
+        connBtn.className = "mini-btn";
+        connBtn.textContent = item.connectPoints ? "Lines off" : "Lines";
+        connBtn.onclick = () => {
+          item.connectPoints = !item.connectPoints;
+          renderExpressionList();
+          requestDraw();
+          saveToStorage();
+        };
+        actions.append(addRowBtn, regSel, statsBtn, connBtn);
+        body.appendChild(actions);
+
+        if (item.showStats) {
+          const xs = item.rows.map((r) => parseFloat(r.x)).filter(Number.isFinite);
+          const ys = item.rows.map((r) => parseFloat(r.y)).filter(Number.isFinite);
+          const st = M.summaryStats(ys);
+          if (st) {
+            const rVal = xs.length >= 2 && ys.length >= 2 ? M.statCorr(xs, ys) : NaN;
+            const card = document.createElement("div");
+            card.className = "stats-card";
+            const cells = [
+              ["n", st.n],
+              ["x̄", M.formatNumber(st.mean, 3)],
+              ["med", M.formatNumber(st.median, 3)],
+              ["s", M.formatNumber(st.stdev, 3)],
+              ["σ", M.formatNumber(st.stdevp, 3)],
+              ["IQR", M.formatNumber(st.iqr, 3)],
+              ["min", M.formatNumber(st.min, 3)],
+              ["Q1", M.formatNumber(st.q1, 3)],
+              ["Q3", M.formatNumber(st.q3, 3)],
+              ["max", M.formatNumber(st.max, 3)],
+              ["Σ", M.formatNumber(st.total, 3)],
+              ["r", Number.isFinite(rVal) ? M.formatNumber(rVal, 3) : "—"],
+            ];
+            card.innerHTML = cells.map(([k, v]) => `<div class="stats-cell"><span>${k}</span><b>${v}</b></div>`).join("");
+            body.appendChild(card);
+          }
+        }
+      } else {
+        // Standard Expression row
+        const line = document.createElement("div");
+        line.className = "expr-input-line";
+        const input = document.createElement("input");
+        input.className = "expr-input";
+        input.type = "text";
+        input.spellcheck = false;
+        input.autocomplete = "off";
+        input.placeholder = "e.g. y = sin(x), x^2 + y^2 = 9, r = cos(3θ)";
+        input.value = item.expr;
+        input.dataset.input = item.id;
+
+        input.onfocus = () => {
+          focusedItemId = item.id;
+          document.querySelectorAll(".expr-row").forEach((el) => el.classList.toggle("focused", el.dataset.id === item.id));
+        };
+
+        input.oninput = () => {
+          const hadSlider = Boolean(item.slider);
+          item.expr = input.value;
+          recomputeAll();
+          const nowHasSlider = Boolean(item.slider);
+          const info = evalCache.byId[item.id];
+          const needsRebuild = (hadSlider !== nowHasSlider) || (info && (info.kind === "polar" || info.kind === "parametric"));
+          if (needsRebuild) {
+            const sel = [input.selectionStart, input.selectionEnd];
+            renderExpressionList();
+            const refreshed = document.querySelector(`[data-input="${item.id}"]`);
+            if (refreshed) {
+              refreshed.focus();
+              refreshed.setSelectionRange(sel[0], sel[1]);
+            }
+          } else {
+            updateAllMeta();
+            syncSliderValues(item.id);
+          }
+          requestDraw();
+          saveToStorage();
+        };
+
+        input.onkeydown = (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            pushUndo();
+            const idx = items.findIndex((x) => x.id === item.id);
+            const blank = makeItem({ type: "expr", expr: "", folderId: item.folderId });
+            items.splice(idx + 1, 0, blank);
+            focusedItemId = blank.id;
+            renderExpressionList();
+            focusExprInput(blank.id);
+            saveToStorage();
+          } else if (e.key === "Backspace" && input.value === "" && items.length > 1) {
+            e.preventDefault();
+            const idx = items.findIndex((x) => x.id === item.id);
+            const prev = items[idx - 1];
+            deleteItem(item.id);
+            if (prev) focusExprInput(prev.id);
+          } else if (e.key === "ArrowDown") {
+            const idx = items.findIndex((x) => x.id === item.id);
+            const next = items.slice(idx + 1).find((x) => x.type === "expr");
+            if (next) { e.preventDefault(); focusExprInput(next.id); }
+          } else if (e.key === "ArrowUp") {
+            const idx = items.findIndex((x) => x.id === item.id);
+            const prev = items.slice(0, idx).reverse().find((x) => x.type === "expr");
+            if (prev) { e.preventDefault(); focusExprInput(prev.id); }
+          }
+        };
+
+        const del = document.createElement("button");
+        del.className = "delete-btn";
+        del.textContent = "✕";
+        del.title = "Delete expression";
+        del.onclick = () => deleteItem(item.id);
+        line.append(input, del);
+        body.appendChild(line);
+
+        const meta = document.createElement("div");
+        meta.className = "expr-meta";
+        meta.dataset.meta = item.id;
+        body.appendChild(meta);
+
+        // Slider UI for variable assignments
+        const info = evalCache.byId[item.id];
+        if (info && info.kind === "var_assign" && item.slider && typeof info.result === "number") {
+          const sRow = document.createElement("div");
+          sRow.className = "slider-row";
+
+          const playBtn = document.createElement("button");
+          playBtn.className = "play-btn" + (item.slider.playing ? " playing" : "");
+          playBtn.textContent = item.slider.playing ? "❚❚" : "▶";
+          playBtn.title = "Animate slider";
+          playBtn.onclick = () => {
+            item.slider.playing = !item.slider.playing;
+            playBtn.classList.toggle("playing", item.slider.playing);
+            playBtn.textContent = item.slider.playing ? "❚❚" : "▶";
+            ensureAnimLoop();
+          };
+
+          const minIn = document.createElement("input");
+          minIn.className = "slider-bound";
+          minIn.type = "number";
+          minIn.step = "any";
+          minIn.value = item.slider.min;
+          minIn.title = "Slider minimum";
+
+          const range = document.createElement("input");
+          range.className = "slider-range";
+          range.type = "range";
+          range.min = item.slider.min;
+          range.max = item.slider.max;
+          range.step = item.slider.step;
+          range.value = info.result;
+          range.dataset.slider = item.id;
+
+          const maxIn = document.createElement("input");
+          maxIn.className = "slider-bound";
+          maxIn.type = "number";
+          maxIn.step = "any";
+          maxIn.value = item.slider.max;
+          maxIn.title = "Slider maximum";
+
+          minIn.onchange = () => {
+            const v = parseFloat(minIn.value);
+            if (Number.isFinite(v)) { item.slider.min = v; range.min = v; saveToStorage(); }
+          };
+          maxIn.onchange = () => {
+            const v = parseFloat(maxIn.value);
+            if (Number.isFinite(v)) { item.slider.max = v; range.max = v; saveToStorage(); }
+          };
+          range.oninput = () => {
+            const name = info.parsed.name;
+            item.expr = `${name} = ${M.formatNumber(parseFloat(range.value), 4)}`;
+            input.value = item.expr;
+            recomputeAll();
+            updateAllMeta();
+            requestDraw();
+            saveToStorage();
+          };
+
+          sRow.append(playBtn, minIn, range, maxIn);
+          body.appendChild(sRow);
+        }
+
+        // Domain bounds for polar / parametric curves
+        if (info && (info.kind === "polar" || info.kind === "parametric")) {
+          const tb = document.createElement("div");
+          tb.className = "t-bounds";
+          const varSym = info.kind === "polar" ? "θ" : "t";
+          const tMinIn = document.createElement("input");
+          tMinIn.type = "number";
+          tMinIn.step = "any";
+          tMinIn.value = Number(item.tMin.toFixed(3));
+          const tMaxIn = document.createElement("input");
+          tMaxIn.type = "number";
+          tMaxIn.step = "any";
+          tMaxIn.value = Number(item.tMax.toFixed(3));
+          tMinIn.onchange = () => { const v = parseFloat(tMinIn.value); if (Number.isFinite(v)) { item.tMin = v; requestDraw(); saveToStorage(); } };
+          tMaxIn.onchange = () => { const v = parseFloat(tMaxIn.value); if (Number.isFinite(v)) { item.tMax = v; requestDraw(); saveToStorage(); } };
+          const span1 = document.createElement("span"); span1.textContent = `≤ ${varSym} ≤`;
+          tb.append(tMinIn, span1, tMaxIn);
+          body.appendChild(tb);
+        }
+      }
+
+      row.appendChild(body);
+      exprListEl.appendChild(row);
+      if (item.type === "expr") updateRowMeta(item);
+    }
+  }
+
+  function updateAllMeta() {
+    for (const item of items) {
+      if (item.type === "expr") updateRowMeta(item);
+    }
+  }
+
+  function syncSliderValues(itemId) {
+    const info = evalCache.byId[itemId];
+    const range = document.querySelector(`[data-slider="${itemId}"]`);
+    if (range && info && typeof info.result === "number" && Number.isFinite(info.result)) {
+      range.value = info.result;
+    }
+  }
+
+  function focusExprInput(id) {
+    focusedItemId = id;
+    const el = document.querySelector(`[data-input="${id}"]`);
+    if (el) el.focus();
+  }
+
+  function deleteItem(id) {
+    pushUndo();
+    items = items.filter((it) => it.id !== id);
+    if (!items.length) items.push(makeItem({ type: "expr", expr: "" }));
+    recomputeAll();
+    renderExpressionList();
+    requestDraw();
+    saveToStorage();
+  }
+
+  // ── Slider Animation Loop ────────────────────────────────────────────────
+  function ensureAnimLoop() {
+    if (animRaf !== null) return;
+    lastAnimTime = performance.now();
+    const tick = (now) => {
+      const dt = Math.min(0.06, (now - lastAnimTime) / 1000);
+      lastAnimTime = now;
+      let anyPlaying = false;
+      for (const item of items) {
+        if (!item.slider || !item.slider.playing) continue;
+        const info = evalCache.byId[item.id];
+        if (!info || info.kind !== "var_assign" || typeof info.result !== "number") {
+          item.slider.playing = false;
+          continue;
+        }
+        anyPlaying = true;
+        const min = item.slider.min;
+        const max = item.slider.max;
+        const speed = (max - min) * 0.25;
+        let next = info.result + item.slider.dir * speed * dt;
+        if (next >= max) { next = max; item.slider.dir = -1; }
+        else if (next <= min) { next = min; item.slider.dir = 1; }
+        if (item.slider.step >= 1) next = Math.round(next);
+        item.expr = `${info.parsed.name} = ${M.formatNumber(next, 3)}`;
+        const inputEl = document.querySelector(`[data-input="${item.id}"]`);
+        if (inputEl) inputEl.value = item.expr;
+        const rangeEl = document.querySelector(`[data-slider="${item.id}"]`);
+        if (rangeEl) rangeEl.value = next;
+      }
+      if (anyPlaying) {
+        recomputeAll();
+        updateAllMeta();
+        requestDraw();
+        animRaf = requestAnimationFrame(tick);
+      } else {
+        animRaf = null;
+        saveToStorage();
+      }
+    };
+    animRaf = requestAnimationFrame(tick);
+  }
+
+  // ── Style Popover ────────────────────────────────────────────────────────
+  function buildSwatches() {
+    const wrap = $("color-swatches");
+    wrap.innerHTML = "";
+    for (const c of COLORS) {
+      const sw = document.createElement("button");
+      sw.className = "swatch";
+      sw.style.background = c;
+      sw.dataset.color = c;
+      sw.onclick = () => {
+        const item = items.find((x) => x.id === activeStyleItemId);
+        if (!item) return;
+        item.color = c;
+        syncStylePopover(item);
+        recomputeAll();
+        renderExpressionList();
+        requestDraw();
+        saveToStorage();
+      };
+      wrap.appendChild(sw);
+    }
+  }
+
+  function syncStylePopover(item) {
+    document.querySelectorAll(".swatch").forEach((el) => el.classList.toggle("selected", el.dataset.color === item.color));
+    document.querySelectorAll("[data-lstyle]").forEach((el) => el.classList.toggle("active", el.dataset.lstyle === item.lineStyle));
+    $("style-width").value = item.lineWidth;
+    $("width-val").textContent = Number(item.lineWidth).toFixed(1);
+    $("style-opacity").value = item.opacity;
+    $("opacity-val").textContent = `${Math.round(item.opacity * 100)}%`;
+    $("style-connect").checked = Boolean(item.connectPoints);
+    $("style-label").checked = Boolean(item.showLabel);
+  }
+
+  function openStylePopover(item, anchorEl) {
+    activeStyleItemId = item.id;
+    const pop = $("style-popover");
+    syncStylePopover(item);
+    const rect = anchorEl.getBoundingClientRect();
+    pop.style.left = `${Math.min(window.innerWidth - 224, rect.right + 8)}px`;
+    pop.style.top = `${Math.min(window.innerHeight - 280, Math.max(54, rect.top))}px`;
+    pop.classList.remove("hidden");
+  }
+
+  // ── Keypad ───────────────────────────────────────────────────────────────
+  function renderKeypad() {
+    const grid = $("keypad-grid");
+    grid.innerHTML = "";
+    const keys = KEYPAD_TABS[activeKeypadTab] || KEYPAD_TABS.main;
+    for (const k of keys) {
+      const btn = document.createElement("button");
+      btn.className = "kp-key" + (k.cls ? ` ${k.cls}` : "");
+      btn.textContent = k.label;
+      btn.onmousedown = (e) => e.preventDefault(); // Keep focus inside input!
+      btn.onclick = () => handleKeypadPress(k);
+      grid.appendChild(btn);
+    }
+  }
+
+  function handleKeypadPress(k) {
+    if (!focusedItemId) {
+      const first = items.find((x) => x.type === "expr");
+      if (first) focusExprInput(first.id);
+    }
+    const input = document.querySelector(`[data-input="${focusedItemId}"]`);
+    if (!input) return;
+
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+
+    if (k.action === "backspace") {
+      if (start !== end) {
+        input.value = input.value.slice(0, start) + input.value.slice(end);
+        input.setSelectionRange(start, start);
+      } else if (start > 0) {
+        input.value = input.value.slice(0, start - 1) + input.value.slice(end);
+        input.setSelectionRange(start - 1, start - 1);
+      }
+    } else if (k.action === "enter") {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      return;
+    } else if (k.pair) {
+      const selected = input.value.slice(start, end);
+      input.value = input.value.slice(0, start) + k.ins + selected + k.pair + input.value.slice(end);
+      const caret = start + k.ins.length + selected.length;
+      input.setSelectionRange(caret, caret);
+    } else {
+      input.value = input.value.slice(0, start) + k.ins + input.value.slice(end);
+      const caret = start + k.ins.length;
+      input.setSelectionRange(caret, caret);
+    }
+    input.focus();
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  // ── Theme, Settings & Bounds Sync ────────────────────────────────────────
+  function setTheme(nextTheme, persist = true) {
+    theme = nextTheme === "dark" ? "dark" : "light";
+    document.body.dataset.theme = theme;
+    renderer.options.theme = theme;
+    requestDraw();
+    if (persist) saveToStorage();
+  }
+
+  function syncAngleUI() {
+    angleIndicatorEl.textContent = angleMode.toUpperCase();
+    document.querySelectorAll("[data-angle]").forEach((btn) =>
+      btn.classList.toggle("active", btn.dataset.angle === angleMode)
+    );
+  }
+
+  function syncSettingsUI() {
+    const o = renderer.options;
+    $("opt-projector").checked = o.projector;
+    $("opt-grid").checked = o.showGrid;
+    $("opt-minor").checked = o.showMinorGrid;
+    $("opt-polar").checked = o.polarGrid;
+    $("opt-axes").checked = o.showAxes;
+    $("opt-numbers").checked = o.showNumbers;
+    $("opt-arrows").checked = o.showArrows;
+    $("opt-pi").checked = o.piStep;
+    $("opt-xlabel").value = o.xLabel;
+    $("opt-ylabel").value = o.yLabel;
+    syncBoundsInputs();
+  }
+
+  function syncBoundsInputs() {
+    const vp = renderer.viewport;
+    $("bound-xmin").value = Number(vp.xMin.toFixed(4));
+    $("bound-xmax").value = Number(vp.xMax.toFixed(4));
+    $("bound-ymin").value = Number(vp.yMin.toFixed(4));
+    $("bound-ymax").value = Number(vp.yMax.toFixed(4));
+  }
+
+  // ── Canvas Pan, Zoom, Touch & Drag Points ────────────────────────────────
+  let panState = null;
+  let dragPointState = null;
+
+  function zoomAt(sx, sy, factor) {
+    const vp = renderer.viewport;
+    const mx = renderer.screenToX(sx);
+    const my = renderer.screenToY(sy);
+    const nxMin = mx - (mx - vp.xMin) * factor;
+    const nxMax = mx + (vp.xMax - mx) * factor;
+    const nyMin = my - (my - vp.yMin) * factor;
+    const nyMax = my + (vp.yMax - my) * factor;
+    if (nxMax - nxMin < 1e-8 || nxMax - nxMin > 1e10) return;
+    if (nyMax - nyMin < 1e-8 || nyMax - nyMin > 1e10) return;
+    vp.xMin = nxMin; vp.xMax = nxMax; vp.yMin = nyMin; vp.yMax = nyMax;
+    syncBoundsInputs();
+    requestDraw();
+    saveToStorage();
+  }
+
+  canvas.addEventListener("mousedown", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+
+    // Check if clicking a draggable point first!
+    for (const dp of renderer.draggablePoints) {
+      if (Math.hypot(dp.sx - sx, dp.sy - sy) < 13) {
+        dragPointState = dp;
+        canvas.classList.add("dragging");
+        return;
+      }
+    }
+
+    // Check if clicking a key point to pin/unpin its label.
+    const hit = renderer.hitTestHover(sx, sy);
+    if (hit && hit.type === "keypoint") {
+      const k = hit.point.key;
+      if (renderer.pinnedPoints.has(k)) renderer.pinnedPoints.delete(k);
+      else renderer.pinnedPoints.add(k);
+      requestDraw();
+      return;
+    }
+
+    panState = {
+      startX: sx,
+      startY: sy,
+      vp: Object.assign({}, renderer.viewport),
+    };
+    canvas.classList.add("dragging");
+  });
+
+  window.addEventListener("mousemove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+
+    if (dragPointState) {
+      const nx = Number(renderer.screenToX(sx).toFixed(2));
+      const ny = Number(renderer.screenToY(sy).toFixed(2));
+      const item = items.find((it) => it.id === dragPointState.itemId);
+      if (item && dragPointState.ast) {
+        const xNode = dragPointState.ast.x;
+        const yNode = dragPointState.ast.y;
+        const setSliderVar = (name, val) => {
+          const sItem = items.find((it) => {
+            const inf = evalCache.byId[it.id];
+            return inf && inf.kind === "var_assign" && inf.parsed.name === name;
+          });
+          if (sItem) {
+            sItem.expr = `${name} = ${val}`;
+            const inp = document.querySelector(`[data-input="${sItem.id}"]`);
+            if (inp) inp.value = sItem.expr;
+            const rng = document.querySelector(`[data-slider="${sItem.id}"]`);
+            if (rng) rng.value = val;
+          }
+        };
+        if (xNode.type === "ident" && yNode.type === "ident") {
+          setSliderVar(xNode.name, nx);
+          setSliderVar(yNode.name, ny);
+        } else if (xNode.type === "num" || xNode.type === "neg") {
+          item.expr = `(${nx}, ${ny})`;
+          const inp = document.querySelector(`[data-input="${item.id}"]`);
+          if (inp) inp.value = item.expr;
+        } else if (xNode.type === "ident") {
+          setSliderVar(xNode.name, nx);
+        } else if (yNode.type === "ident") {
+          setSliderVar(yNode.name, ny);
+        }
+        recomputeAll();
+        updateAllMeta();
+        requestDraw();
+      }
+      return;
+    }
+
+    if (panState) {
+      const dx = sx - panState.startX;
+      const dy = sy - panState.startY;
+      const xSpan = panState.vp.xMax - panState.vp.xMin;
+      const ySpan = panState.vp.yMax - panState.vp.yMin;
+      const xShift = (dx / Math.max(1, renderer.width)) * xSpan;
+      const yShift = (dy / Math.max(1, renderer.height)) * ySpan;
+      renderer.viewport.xMin = panState.vp.xMin - xShift;
+      renderer.viewport.xMax = panState.vp.xMax - xShift;
+      renderer.viewport.yMin = panState.vp.yMin + yShift;
+      renderer.viewport.yMax = panState.vp.yMax + yShift;
+      syncBoundsInputs();
+      requestDraw();
+      return;
+    }
+
+    // Hover readout & trace
+    if (sx >= 0 && sy >= 0 && sx <= renderer.width && sy <= renderer.height) {
+      const wx = renderer.screenToX(sx);
+      const wy = renderer.screenToY(sy);
+      cursorReadoutEl.textContent = `(${M.formatNumber(wx, 3)}, ${M.formatNumber(wy, 3)})`;
+      const overDrag = renderer.draggablePoints.some((dp) => Math.hypot(dp.sx - sx, dp.sy - sy) < 13);
+      const hit = renderer.hitTestHover(sx, sy);
+      canvas.classList.toggle("pointer", overDrag || Boolean(hit && hit.type === "keypoint"));
+      requestDraw();
+    }
+  });
+
+  window.addEventListener("mouseup", () => {
+    if (panState) {
+      panState = null;
+      canvas.classList.remove("dragging");
+      saveToStorage();
+    }
+    if (dragPointState) {
+      dragPointState = null;
+      canvas.classList.remove("dragging");
+      saveToStorage();
+    }
+  });
+
+  canvas.addEventListener("mouseleave", () => {
+    if (!panState && !dragPointState) {
+      renderer.hoverKeyPoint = null;
+      renderer.hoverTrace = null;
+      cursorReadoutEl.textContent = "";
+      requestDraw();
+    }
+  });
+
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const factor = e.deltaY > 0 ? 1.12 : 1 / 1.12;
+    zoomAt(sx, sy, factor);
+  }, { passive: false });
+
+  // Touch pan & pinch zoom
+  let touchState = null;
+  canvas.addEventListener("touchstart", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    if (e.touches.length === 1) {
+      touchState = { mode: "pan", x: e.touches[0].clientX - rect.left, y: e.touches[0].clientY - rect.top, vp: Object.assign({}, renderer.viewport) };
+    } else if (e.touches.length === 2) {
+      const dx = e.touches[1].clientX - e.touches[0].clientX;
+      const dy = e.touches[1].clientY - e.touches[0].clientY;
+      touchState = { mode: "pinch", dist: Math.hypot(dx, dy) };
+    }
+  }, { passive: true });
+  canvas.addEventListener("touchmove", (e) => {
+    if (!touchState) return;
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    if (touchState.mode === "pan" && e.touches.length === 1) {
+      const sx = e.touches[0].clientX - rect.left;
+      const sy = e.touches[0].clientY - rect.top;
+      const xSpan = touchState.vp.xMax - touchState.vp.xMin;
+      const ySpan = touchState.vp.yMax - touchState.vp.yMin;
+      renderer.viewport.xMin = touchState.vp.xMin - ((sx - touchState.x) / renderer.width) * xSpan;
+      renderer.viewport.xMax = touchState.vp.xMax - ((sx - touchState.x) / renderer.width) * xSpan;
+      renderer.viewport.yMin = touchState.vp.yMin + ((sy - touchState.y) / renderer.height) * ySpan;
+      renderer.viewport.yMax = touchState.vp.yMax + ((sy - touchState.y) / renderer.height) * ySpan;
+      requestDraw();
+    } else if (touchState.mode === "pinch" && e.touches.length === 2) {
+      const dx = e.touches[1].clientX - e.touches[0].clientX;
+      const dy = e.touches[1].clientY - e.touches[0].clientY;
+      const dist = Math.hypot(dx, dy);
+      if (touchState.dist > 10 && dist > 10) {
+        const cx = ((e.touches[0].clientX + e.touches[1].clientX) / 2) - rect.left;
+        const cy = ((e.touches[0].clientY + e.touches[1].clientY) / 2) - rect.top;
+        zoomAt(cx, cy, touchState.dist / dist);
+        touchState.dist = dist;
+      }
+    }
+  }, { passive: false });
+  canvas.addEventListener("touchend", () => { touchState = null; saveToStorage(); });
+
+  // ── Top Bar & Controls Wiring ────────────────────────────────────────────
+  function loadPreset(preset) {
+    pushUndo();
+    graphTitleEl.value = preset.title;
+    renderer.viewport = Object.assign({}, preset.viewport);
+    renderer.options.polarGrid = Boolean(preset.polarGrid);
+    renderer.options.piStep = Boolean(preset.piStep);
+    renderer.pinnedPoints.clear();
+    colorCursor = 0;
+    tableCounter = 1;
+    items = preset.items.map((spec) => makeItem(spec));
+    focusedItemId = items[0] ? items[0].id : null;
+    syncSettingsUI();
+    recomputeAll();
+    renderExpressionList();
+    renderer.makeSquare();
+    syncBoundsInputs();
+    requestDraw();
+    saveToStorage();
+  }
+
+  function initMenus() {
+    const exMenu = $("examples-menu");
+    for (const p of PRESETS) {
+      const btn = document.createElement("button");
+      btn.textContent = p.title;
+      btn.onclick = () => {
+        loadPreset(p);
+        exMenu.classList.add("hidden");
+      };
+      exMenu.appendChild(btn);
+    }
+
+    $("btn-examples").onclick = (e) => { e.stopPropagation(); closePopovers("examples-menu"); exMenu.classList.toggle("hidden"); };
+    $("btn-add").onclick = (e) => { e.stopPropagation(); closePopovers("add-menu"); $("add-menu").classList.toggle("hidden"); };
+    $("btn-settings").onclick = (e) => { e.stopPropagation(); closePopovers("settings-popover"); $("settings-popover").classList.toggle("hidden"); syncBoundsInputs(); };
+
+    document.querySelectorAll("[data-add]").forEach((btn) => {
+      btn.onclick = () => {
+        pushUndo();
+        const kind = btn.dataset.add;
+        let created;
+        if (kind === "integral") {
+          created = makeItem({ type: "expr", expr: "int(sin(x), 0, pi)" });
+        } else if (kind === "histogram") {
+          created = makeItem({ type: "expr", expr: "histogram([1,2,2,3,3,3,4,4,5,6], 1)" });
+        } else if (kind === "boxplot") {
+          created = makeItem({ type: "expr", expr: "boxplot([2,3,3,4,5,6,6,7,8,10], 2, 1)" });
+        } else if (kind === "normaldist") {
+          created = makeItem({ type: "expr", expr: "normaldist(0, 1, -1, 1)" });
+        } else {
+          created = makeItem({ type: kind });
+        }
+        items.push(created);
+        focusedItemId = created.id;
+        recomputeAll();
+        renderExpressionList();
+        if (created.type === "expr") focusExprInput(created.id);
+        $("add-menu").classList.add("hidden");
+        requestDraw();
+        saveToStorage();
+      };
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".popover") && !e.target.closest(".color-dot") && !e.target.closest(".mini-btn") && !e.target.closest("#btn-settings") && !e.target.closest("#btn-add") && !e.target.closest("#btn-examples")) {
+        closePopovers();
+      }
+    });
+  }
+
+  function closePopovers(exceptId = null) {
+    ["examples-menu", "add-menu", "settings-popover", "style-popover"].forEach((id) => {
+      if (id !== exceptId) $(id).classList.add("hidden");
+    });
+  }
+
+  $("btn-theme").onclick = () => setTheme(theme === "dark" ? "light" : "dark");
+  $("btn-undo").onclick = () => {
+    if (!undoStack.length) return;
+    redoStack.push(snapshot());
+    restoreSnapshot(undoStack.pop());
+    updateUndoRedoButtons();
+  };
+  $("btn-redo").onclick = () => {
+    if (!redoStack.length) return;
+    undoStack.push(snapshot());
+    restoreSnapshot(redoStack.pop());
+    updateUndoRedoButtons();
+  };
+
+  window.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+      if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+      e.preventDefault();
+      if (e.shiftKey) $("btn-redo").click();
+      else $("btn-undo").click();
+    }
+  });
+
+  $("btn-save").onclick = () => {
+    const blob = new Blob([snapshot()], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(graphTitleEl.value || "graph").replace(/[^a-z0-9_-]+/gi, "_")}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  $("btn-load").onclick = () => $("file-load").click();
+  $("file-load").onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        pushUndo();
+        restoreSnapshot(String(reader.result));
+      } catch (err) {
+        alert("Could not open graph file: " + err.message);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  $("btn-export").onclick = () => {
+    const a = document.createElement("a");
+    a.href = renderer.exportPNG();
+    a.download = `${(graphTitleEl.value || "graph").replace(/[^a-z0-9_-]+/gi, "_")}.png`;
+    a.click();
+  };
+
+  $("btn-clear").onclick = () => {
+    if (!confirm("Clear all expressions?")) return;
+    pushUndo();
+    items = [makeItem({ type: "expr", expr: "" })];
+    renderer.pinnedPoints.clear();
+    recomputeAll();
+    renderExpressionList();
+    requestDraw();
+    saveToStorage();
+  };
+
+  $("btn-zoom-in").onclick = () => zoomAt(renderer.width / 2, renderer.height / 2, 0.72);
+  $("btn-zoom-out").onclick = () => zoomAt(renderer.width / 2, renderer.height / 2, 1.38);
+  $("btn-home").onclick = () => {
+    renderer.viewport = { xMin: -10, xMax: 10, yMin: -7, yMax: 7 };
+    renderer.makeSquare();
+    syncBoundsInputs();
+    requestDraw();
+    saveToStorage();
+  };
+  $("btn-square").onclick = () => {
+    renderer.makeSquare();
+    syncBoundsInputs();
+    requestDraw();
+    saveToStorage();
+  };
+
+  // Sidebar collapse & resize
+  $("btn-collapse").onclick = () => {
+    sidebarEl.classList.add("collapsed");
+    $("sidebar-resizer").classList.add("hidden");
+    $("btn-expand").classList.remove("hidden");
+  };
+  $("btn-expand").onclick = () => {
+    sidebarEl.classList.remove("collapsed");
+    $("sidebar-resizer").classList.remove("hidden");
+    $("btn-expand").classList.add("hidden");
+  };
+
+  let resizingSidebar = false;
+  $("sidebar-resizer").onmousedown = () => { resizingSidebar = true; };
+  window.addEventListener("mousemove", (e) => {
+    if (!resizingSidebar) return;
+    const w = Math.max(240, Math.min(window.innerWidth * 0.62, e.clientX));
+    sidebarEl.style.width = `${w}px`;
+  });
+  window.addEventListener("mouseup", () => { resizingSidebar = false; });
+
+  // Keypad toggle
+  $("btn-keypad").onclick = () => $("keypad").classList.toggle("hidden");
+  $("kp-close").onclick = () => $("keypad").classList.add("hidden");
+  document.querySelectorAll(".kp-tab").forEach((tab) => {
+    tab.onclick = () => {
+      activeKeypadTab = tab.dataset.tab;
+      document.querySelectorAll(".kp-tab").forEach((t) => t.classList.toggle("active", t === tab));
+      renderKeypad();
+    };
+  });
+
+  // Angle mode toggle
+  const setAngle = (m) => {
+    angleMode = m;
+    syncAngleUI();
+    recomputeAll();
+    updateAllMeta();
+    requestDraw();
+    saveToStorage();
+  };
+  angleIndicatorEl.onclick = () => setAngle(angleMode === "rad" ? "deg" : "rad");
+  document.querySelectorAll("[data-angle]").forEach((btn) => { btn.onclick = () => setAngle(btn.dataset.angle); });
+
+  // Settings checkboxes & bounds
+  const optMap = {
+    "opt-projector": "projector",
+    "opt-grid": "showGrid",
+    "opt-minor": "showMinorGrid",
+    "opt-polar": "polarGrid",
+    "opt-axes": "showAxes",
+    "opt-numbers": "showNumbers",
+    "opt-arrows": "showArrows",
+    "opt-pi": "piStep",
+  };
+  for (const [id, key] of Object.entries(optMap)) {
+    $(id).onchange = () => {
+      renderer.options[key] = $(id).checked;
+      requestDraw();
+      saveToStorage();
+    };
+  }
+  $("opt-xlabel").oninput = () => { renderer.options.xLabel = $("opt-xlabel").value; requestDraw(); saveToStorage(); };
+  $("opt-ylabel").oninput = () => { renderer.options.yLabel = $("opt-ylabel").value; requestDraw(); saveToStorage(); };
+
+  ["bound-xmin", "bound-xmax", "bound-ymin", "bound-ymax"].forEach((id) => {
+    $(id).onchange = () => {
+      const xMin = parseFloat($("bound-xmin").value);
+      const xMax = parseFloat($("bound-xmax").value);
+      const yMin = parseFloat($("bound-ymin").value);
+      const yMax = parseFloat($("bound-ymax").value);
+      if ([xMin, xMax, yMin, yMax].every(Number.isFinite) && xMax > xMin && yMax > yMin) {
+        renderer.viewport = { xMin, xMax, yMin, yMax };
+        requestDraw();
+        saveToStorage();
+      }
+    };
+  });
+
+  // Style popover controls
+  document.querySelectorAll("[data-lstyle]").forEach((btn) => {
+    btn.onclick = () => {
+      const item = items.find((x) => x.id === activeStyleItemId);
+      if (!item) return;
+      item.lineStyle = btn.dataset.lstyle;
+      syncStylePopover(item);
+      requestDraw();
+      saveToStorage();
+    };
+  });
+  $("style-width").oninput = () => {
+    const item = items.find((x) => x.id === activeStyleItemId);
+    if (!item) return;
+    item.lineWidth = parseFloat($("style-width").value);
+    $("width-val").textContent = item.lineWidth.toFixed(1);
+    requestDraw();
+    saveToStorage();
+  };
+  $("style-opacity").oninput = () => {
+    const item = items.find((x) => x.id === activeStyleItemId);
+    if (!item) return;
+    item.opacity = parseFloat($("style-opacity").value);
+    $("opacity-val").textContent = `${Math.round(item.opacity * 100)}%`;
+    requestDraw();
+    saveToStorage();
+  };
+  $("style-connect").onchange = () => {
+    const item = items.find((x) => x.id === activeStyleItemId);
+    if (!item) return;
+    item.connectPoints = $("style-connect").checked;
+    requestDraw();
+    saveToStorage();
+  };
+  $("style-label").onchange = () => {
+    const item = items.find((x) => x.id === activeStyleItemId);
+    if (!item) return;
+    item.showLabel = $("style-label").checked;
+    requestDraw();
+    saveToStorage();
+  };
+
+  graphTitleEl.oninput = saveToStorage;
+
+  // Responsive canvas sizing
+  const ro = new ResizeObserver(() => {
+    const rect = graphPaneEl.getBoundingClientRect();
+    renderer.resize(rect.width, rect.height);
+    requestDraw();
+  });
+  ro.observe(graphPaneEl);
+
+  // ── Boot ─────────────────────────────────────────────────────────────────
+  buildSwatches();
+  renderKeypad();
+  initMenus();
+
+  const initialRect = graphPaneEl.getBoundingClientRect();
+  renderer.resize(initialRect.width || 800, initialRect.height || 600);
+
+  let loaded = false;
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      restoreSnapshot(saved);
+      loaded = true;
+    }
+  } catch (_) {}
+
+  if (!loaded) {
+    loadPreset(PRESETS[0]);
+    undoStack.length = 0;
+  }
+  updateUndoRedoButtons();
+})();

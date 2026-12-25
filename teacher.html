@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OfflineGraph — Teacher Monitor Dashboard</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --border:#334155; --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+    header { padding:16px 24px; background:#0b1120; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+    header h1 { margin:0; font-size:18px; display:flex; align-items:center; gap:10px; }
+    .badge { font-size:10px; font-weight:700; padding:3px 8px; border-radius:99px; background:#16a34a; color:#fff; }
+    main { max-width:1040px; margin:24px auto; padding:0 20px; display:flex; flex-direction:column; gap:18px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; }
+    .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .codes { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .code-box { background:#0b1120; border:1px solid var(--border); border-radius:10px; padding:14px 16px; }
+    .code-label { font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); font-weight:700; }
+    .code-val { font-size:32px; font-weight:800; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; margin-top:4px; color:var(--accent); }
+    .code-val.unlock { color:#fde047; }
+    button { background:var(--accent); color:#0b1120; border:none; border-radius:8px; padding:9px 14px; font-weight:700; cursor:pointer; font-size:13px; }
+    button.sec { background:#334155; color:var(--text); }
+    button.danger { background:var(--bad); color:#fff; }
+    button:hover { filter:brightness(1.08); }
+    input[type="text"], input[type="password"] { padding:9px 11px; border-radius:8px; border:1px solid var(--border); background:#0b1120; color:var(--text); font-size:13.5px; }
+    label.chk { display:flex; align-items:center; gap:8px; font-size:13.5px; margin:5px 0; cursor:pointer; }
+    table { width:100%; border-collapse:collapse; margin-top:10px; font-size:13.5px; }
+    th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--border); }
+    th { font-size:11px; text-transform:uppercase; letter-spacing:0.05em; color:var(--muted); }
+    .pill { display:inline-block; padding:3px 9px; border-radius:99px; font-size:11.5px; font-weight:700; }
+    .pill.Active { background:rgba(34,197,94,0.2); color:#4ade80; }
+    .pill.Idle { background:rgba(245,158,11,0.2); color:#fbbf24; }
+    .pill.Focus { background:rgba(239,68,68,0.25); color:#f87171; }
+    .pill.Disconnected { background:rgba(148,163,184,0.2); color:#cbd5e1; }
+    .pill.Unlocked { background:rgba(56,189,248,0.2); color:#7dd3fc; }
+    .row-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .hidden { display:none !important; }
+    .muted { color:var(--muted); font-size:12.5px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>OfflineGraph Teacher Dashboard <span class="badge">LOCAL / OFFLINE</span></h1>
+    <span class="muted">Students join using your local URL &amp; Join Code</span>
+  </header>
+
+  <main>
+    <!-- Setup Card -->
+    <section id="setup-card" class="card">
+      <h2 style="margin-top:0;">Start a Test Session</h2>
+      <div class="grid-2">
+        <div>
+          <label class="muted">Custom Teacher Unlock Code (optional, min 4 chars)</label>
+          <div style="margin-top:6px;">
+            <input id="custom-unlock" type="text" placeholder="Leave blank for random 4-digit PIN" style="width:100%;" />
+          </div>
+          <p class="muted">Keep the Unlock Code private! Students cannot exit Test Lockdown Mode without it (or until you click Unlock).</p>
+        </div>
+        <div>
+          <div class="code-label">Feature Restrictions</div>
+          <label class="chk"><input type="checkbox" id="r-reg" /> Disable Regressions</label>
+          <label class="chk"><input type="checkbox" id="r-calc" /> Disable Calculus (deriv / int / sum)</label>
+          <label class="chk"><input type="checkbox" id="r-dist" /> Disable Distributions &amp; Inference</label>
+        </div>
+      </div>
+      <div style="margin-top:14px;">
+        <button id="btn-create">Create Test Session</button>
+      </div>
+    </section>
+
+    <!-- Active Session Card -->
+    <section id="session-card" class="hidden" style="display:flex; flex-direction:column; gap:18px;">
+      <div class="card">
+        <div class="codes">
+          <div class="code-box">
+            <div class="code-label">Student Join Code (Share on Board)</div>
+            <div id="join-code-val" class="code-val">---</div>
+            <div class="muted" style="margin-top:4px;">Server URL: <code id="server-url-val"></code></div>
+          </div>
+          <div class="code-box">
+            <div class="code-label">Teacher Unlock Code (Keep Secret)</div>
+            <div id="unlock-code-val" class="code-val unlock">••••</div>
+            <div style="margin-top:6px;" class="row-actions">
+              <button class="sec" id="btn-toggle-pin">Show Code</button>
+              <button class="danger" id="btn-unlock-all">Unlock ALL Students</button>
+            </div>
+          </div>
+        </div>
+        <div class="row-actions" style="margin-top:14px;">
+          <input id="broadcast-msg" type="text" placeholder="Broadcast message to all students (e.g. 5 minutes left!)" style="flex:1;" />
+          <button class="sec" id="btn-broadcast">Send to All</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <h3 style="margin:0;">Connected Students (<span id="student-count">0</span>)</h3>
+          <span class="muted">Auto-refreshes every 2s</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Status</th>
+              <th>Time</th>
+              <th>Expressions</th>
+              <th>Focus Lost</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="roster-body">
+            <tr><td colspan="6" class="muted">Waiting for students to join…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let joinCode = "";
+    let unlockCode = "";
+    let teacherToken = "";
+    let showPin = false;
+    let pollTimer = null;
+
+    const $ = (id) => document.getElementById(id);
+    const fmtTime = (s) => `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+
+    $("server-url-val").textContent = location.origin;
+
+    $("btn-create").onclick = async () => {
+      const res = await fetch("/api/session/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          unlockCode: $("custom-unlock").value.trim(),
+          restrictions: {
+            regression: $("r-reg").checked,
+            calculus: $("r-calc").checked,
+            dist: $("r-dist").checked,
+          },
+        }),
+      });
+      const data = await res.json();
+      joinCode = data.joinCode;
+      unlockCode = data.unlockCode;
+      teacherToken = data.teacherToken;
+      $("join-code-val").textContent = joinCode;
+      $("setup-card").classList.add("hidden");
+      $("session-card").classList.remove("hidden");
+      poll();
+      pollTimer = setInterval(poll, 2000);
+    };
+
+    $("btn-toggle-pin").onclick = () => {
+      showPin = !showPin;
+      $("unlock-code-val").textContent = showPin ? unlockCode : "••••";
+      $("btn-toggle-pin").textContent = showPin ? "Hide Code" : "Show Code";
+    };
+
+    async function unlockStudent(studentId) {
+      await fetch("/api/session/unlock-student", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ joinCode, token: teacherToken, studentId }),
+      });
+      poll();
+    }
+
+    async function messageStudent(studentId, message) {
+      if (!message) return;
+      await fetch("/api/session/message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ joinCode, token: teacherToken, studentId, message }),
+      });
+    }
+
+    $("btn-unlock-all").onclick = () => {
+      if (confirm("Remotely unlock ALL connected students?")) unlockStudent("ALL");
+    };
+
+    $("btn-broadcast").onclick = async () => {
+      const msg = $("broadcast-msg").value.trim();
+      if (!msg) return;
+      await messageStudent("ALL", msg);
+      $("broadcast-msg").value = "";
+    };
+
+    async function poll() {
+      if (!joinCode) return;
+      const res = await fetch(`/api/session/status?joinCode=${encodeURIComponent(joinCode)}&token=${encodeURIComponent(teacherToken)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const body = $("roster-body");
+      $("student-count").textContent = String(data.students.length);
+      if (!data.students.length) {
+        body.innerHTML = '<tr><td colspan="6" class="muted">Waiting for students to join…</td></tr>';
+        return;
+      }
+      body.innerHTML = data.students.map((st) => {
+        const cls = st.status.startsWith("Focus") ? "Focus" : st.status;
+        return `<tr>
+          <td><strong>${escapeHtml(st.name)}</strong></td>
+          <td><span class="pill ${cls}">${st.status}</span></td>
+          <td>${fmtTime(st.elapsedSec)}</td>
+          <td>${st.exprCount}</td>
+          <td style="color:${st.focusLost > 0 ? "#f87171" : "inherit"};font-weight:${st.focusLost > 0 ? "700" : "400"};">${st.focusLost}</td>
+          <td class="row-actions">
+            <button class="sec" onclick="window.__msg('${st.studentId}')">Message</button>
+            ${st.status !== "Unlocked" ? `<button class="danger" onclick="window.__unlock('${st.studentId}')">Unlock</button>` : ""}
+          </td>
+        </tr>`;
+      }).join("");
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+    window.__unlock = unlockStudent;
+    window.__msg = (sid) => {
+      const m = prompt("Message to send to student:");
+      if (m) messageStudent(sid, m);
+    };
+  </script>
+</body>
+</html>
