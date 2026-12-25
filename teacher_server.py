@@ -58,6 +58,13 @@ def _local_ip() -> str:
         return "127.0.0.1"
 
 
+def _normalize_join_code(code: str) -> str:
+    digits = "".join(ch for ch in str(code or "") if ch.isdigit())
+    if len(digits) == 6:
+        return f"{digits[:3]}-{digits[3:]}"
+    return str(code or "").strip()
+
+
 def _compute_student_status(st: Dict[str, Any], now: float) -> str:
     if st.get("exited"):
         return "Unlocked"
@@ -111,7 +118,7 @@ class TeacherHandler(BaseHTTPRequestHandler):
 
         if path == "/api/session/status":
             qs = parse_qs(parsed.query)
-            join_code = (qs.get("joinCode") or [""])[0].strip()
+            join_code = _normalize_join_code((qs.get("joinCode") or [""])[0])
             token = (qs.get("token") or [""])[0].strip()
             with LOCK:
                 sess = SESSIONS.get(join_code)
@@ -199,7 +206,7 @@ class TeacherHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/session/unlock-student":
-                join_code = str(body.get("joinCode") or "").strip()
+                join_code = _normalize_join_code(body.get("joinCode") or "")
                 token = str(body.get("token") or "").strip()
                 sid = str(body.get("studentId") or "").strip()
                 sess = SESSIONS.get(join_code)
@@ -215,7 +222,7 @@ class TeacherHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/session/message":
-                join_code = str(body.get("joinCode") or "").strip()
+                join_code = _normalize_join_code(body.get("joinCode") or "")
                 token = str(body.get("token") or "").strip()
                 sid = str(body.get("studentId") or "").strip()
                 msg = str(body.get("message") or "").strip()[:240]
@@ -232,7 +239,7 @@ class TeacherHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/join":
-                join_code = str(body.get("joinCode") or "").strip()
+                join_code = _normalize_join_code(body.get("joinCode") or "")
                 name = str(body.get("name") or "Student").strip()[:60]
                 sess = SESSIONS.get(join_code)
                 if not sess:
@@ -258,7 +265,7 @@ class TeacherHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/heartbeat":
-                join_code = str(body.get("joinCode") or "").strip()
+                join_code = _normalize_join_code(body.get("joinCode") or "")
                 sid = str(body.get("studentId") or "").strip()
                 sess = SESSIONS.get(join_code)
                 if not sess or sid not in sess["students"]:
@@ -276,7 +283,7 @@ class TeacherHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/verify-unlock":
-                join_code = str(body.get("joinCode") or "").strip()
+                join_code = _normalize_join_code(body.get("joinCode") or "")
                 sid = str(body.get("studentId") or "").strip()
                 code = str(body.get("unlockCode") or "").strip()
                 sess = SESSIONS.get(join_code)
@@ -309,7 +316,7 @@ class TeacherHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/student/exit":
-                join_code = str(body.get("joinCode") or "").strip()
+                join_code = _normalize_join_code(body.get("joinCode") or "")
                 sid = str(body.get("studentId") or "").strip()
                 sess = SESSIONS.get(join_code)
                 if sess and sid in sess["students"]:

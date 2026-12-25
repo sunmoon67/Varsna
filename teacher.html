@@ -84,6 +84,7 @@
             <div style="margin-top:6px;" class="row-actions">
               <button class="sec" id="btn-toggle-pin">Show Code</button>
               <button class="danger" id="btn-unlock-all">Unlock ALL Students</button>
+              <button class="sec" id="btn-new-session">End / New Session</button>
             </div>
           </div>
         </div>
@@ -96,7 +97,7 @@
       <div class="card">
         <div style="display:flex; align-items:center; justify-content:space-between;">
           <h3 style="margin:0;">Connected Students (<span id="student-count">0</span>)</h3>
-          <span class="muted">Auto-refreshes every 2s</span>
+          <span id="poll-status" class="muted">Auto-refreshes every 2s</span>
         </div>
         <table>
           <thead>
@@ -118,6 +119,7 @@
   </main>
 
   <script>
+    const SESSION_KEY = "offlinegraph_teacher_session_v1";
     let joinCode = "";
     let unlockCode = "";
     let teacherToken = "";
@@ -128,6 +130,34 @@
     const fmtTime = (s) => `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
 
     $("server-url-val").textContent = location.origin;
+
+    function saveSession() {
+      try {
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ joinCode, unlockCode, teacherToken }));
+      } catch (_) {}
+    }
+
+    function clearSession() {
+      joinCode = "";
+      unlockCode = "";
+      teacherToken = "";
+      showPin = false;
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      try { localStorage.removeItem(SESSION_KEY); } catch (_) {}
+      $("unlock-code-val").textContent = "••••";
+      $("btn-toggle-pin").textContent = "Show Code";
+      $("session-card").classList.add("hidden");
+      $("setup-card").classList.remove("hidden");
+    }
+
+    function showActiveSession() {
+      $("join-code-val").textContent = joinCode;
+      $("setup-card").classList.add("hidden");
+      $("session-card").classList.remove("hidden");
+      poll();
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(poll, 2000);
+    }
 
     $("btn-create").onclick = async () => {
       const res = await fetch("/api/session/create", {
@@ -146,11 +176,12 @@
       joinCode = data.joinCode;
       unlockCode = data.unlockCode;
       teacherToken = data.teacherToken;
-      $("join-code-val").textContent = joinCode;
-      $("setup-card").classList.add("hidden");
-      $("session-card").classList.remove("hidden");
-      poll();
-      pollTimer = setInterval(poll, 2000);
+      saveSession();
+      showActiveSession();
+    };
+
+    $("btn-new-session").onclick = () => {
+      if (confirm("End monitoring this session and create a new one?")) clearSession();
     };
 
     $("btn-toggle-pin").onclick = () => {
@@ -190,29 +221,41 @@
 
     async function poll() {
       if (!joinCode) return;
-      const res = await fetch(`/api/session/status?joinCode=${encodeURIComponent(joinCode)}&token=${encodeURIComponent(teacherToken)}`);
-      if (!res.ok) return;
-      const data = await res.json();
-      const body = $("roster-body");
-      $("student-count").textContent = String(data.students.length);
-      if (!data.students.length) {
-        body.innerHTML = '<tr><td colspan="6" class="muted">Waiting for students to join…</td></tr>';
-        return;
+      try {
+        const res = await fetch(`/api/session/status?joinCode=${encodeURIComponent(joinCode)}&token=${encodeURIComponent(teacherToken)}`, { cache: "no-store" });
+        if (res.status === 403 || res.status === 404) {
+          $("poll-status").textContent = "Session expired on server (restarted or timed out) — click End / New Session";
+          return;
+        }
+        if (!res.ok) {
+          $("poll-status").textContent = `Server error (${res.status})`;
+          return;
+        }
+        const data = await res.json();
+        $("poll-status").textContent = `Live • Updated ${new Date().toLocaleTimeString()}`;
+        const body = $("roster-body");
+        $("student-count").textContent = String(data.students.length);
+        if (!data.students.length) {
+          body.innerHTML = '<tr><td colspan="6" class="muted">Waiting for students to join…</td></tr>';
+          return;
+        }
+        body.innerHTML = data.students.map((st) => {
+          const cls = st.status.startsWith("Focus") ? "Focus" : st.status;
+          return `<tr>
+            <td><strong>${escapeHtml(st.name)}</strong></td>
+            <td><span class="pill ${cls}">${st.status}</span></td>
+            <td>${fmtTime(st.elapsedSec)}</td>
+            <td>${st.exprCount}</td>
+            <td style="color:${st.focusLost > 0 ? "#f87171" : "inherit"};font-weight:${st.focusLost > 0 ? "700" : "400"};">${st.focusLost}</td>
+            <td class="row-actions">
+              <button class="sec" onclick="window.__msg('${st.studentId}')">Message</button>
+              ${st.status !== "Unlocked" ? `<button class="danger" onclick="window.__unlock('${st.studentId}')">Unlock</button>` : ""}
+            </td>
+          </tr>`;
+        }).join("");
+      } catch (_) {
+        $("poll-status").textContent = "Connection lost — retrying…";
       }
-      body.innerHTML = data.students.map((st) => {
-        const cls = st.status.startsWith("Focus") ? "Focus" : st.status;
-        return `<tr>
-          <td><strong>${escapeHtml(st.name)}</strong></td>
-          <td><span class="pill ${cls}">${st.status}</span></td>
-          <td>${fmtTime(st.elapsedSec)}</td>
-          <td>${st.exprCount}</td>
-          <td style="color:${st.focusLost > 0 ? "#f87171" : "inherit"};font-weight:${st.focusLost > 0 ? "700" : "400"};">${st.focusLost}</td>
-          <td class="row-actions">
-            <button class="sec" onclick="window.__msg('${st.studentId}')">Message</button>
-            ${st.status !== "Unlocked" ? `<button class="danger" onclick="window.__unlock('${st.studentId}')">Unlock</button>` : ""}
-          </td>
-        </tr>`;
-      }).join("");
     }
 
     function escapeHtml(s) {
@@ -223,6 +266,17 @@
       const m = prompt("Message to send to student:");
       if (m) messageStudent(sid, m);
     };
+
+    // Restore active teacher session across page refreshes!
+    try {
+      const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+      if (saved && saved.joinCode && saved.teacherToken) {
+        joinCode = saved.joinCode;
+        unlockCode = saved.unlockCode || "";
+        teacherToken = saved.teacherToken;
+        showActiveSession();
+      }
+    } catch (_) {}
   </script>
 </body>
 </html>
