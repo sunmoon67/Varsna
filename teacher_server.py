@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OfflineGraph Classroom Teacher Server (100% local / LAN, zero dependencies).
+"""Varsna Classroom Teacher & Graphing Server (zero dependencies).
 
 Start with:
     python3 teacher_server.py
@@ -25,7 +25,7 @@ ROOT_DIR = Path(__file__).resolve().parent
 HOST = "0.0.0.0"
 PORT = int(os.environ.get("PORT", "8787"))
 
-SESSIONS_FILE = Path(os.environ.get("SESSIONS_FILE", "/tmp/offlinegraph_sessions.json"))
+SESSIONS_FILE = Path(os.environ.get("SESSIONS_FILE", "/tmp/varsna_sessions.json"))
 LOCK = threading.Lock()
 SESSIONS: Dict[str, Dict[str, Any]] = {}
 SESSION_TTL_SECONDS = 12 * 3600  # 12 hours
@@ -368,7 +368,7 @@ def main() -> None:
     ip = _local_ip()
     server = ThreadingHTTPServer((HOST, PORT), TeacherHandler)
     print("=" * 56)
-    print("  OfflineGraph Unified Server")
+    print("  Varsna Unified Server")
     print(f"  Homepage:          http://localhost:{PORT}/")
     print(f"  Teacher Dashboard: http://localhost:{PORT}/teacher")
     print(f"  Student Calc:      http://localhost:{PORT}/student")

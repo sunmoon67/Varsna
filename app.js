@@ -203,7 +203,7 @@
   let lastAnimTime = 0;
 
   // ── Test Lockdown State (persisted across page refreshes!) ───────────────
-  const STUDENT_LOCK_KEY = "offlinegraph_student_session_v1";
+  const STUDENT_LOCK_KEY = "varsna_student_session_v1";
   const lockdown = {
     active: false,
     mode: "standalone", // "standalone" | "teacher"
@@ -446,8 +446,8 @@
   };
 
   // Expose check for native macOS app close/quit interception
-  window.__offlineGraphIsLocked = () => lockdown.active;
-  window.__offlineGraphPromptUnlock = () => {
+  window.__varsnaIsLocked = () => lockdown.active;
+  window.__varsnaPromptUnlock = () => {
     if (!lockdown.active) return;
     $("unlock-error").textContent = "";
     $("unlock-code-input").value = "";
@@ -527,7 +527,7 @@
     }
   };
 
-  $("btn-unlock-open").onclick = window.__offlineGraphPromptUnlock;
+  $("btn-unlock-open").onclick = window.__varsnaPromptUnlock;
   $("btn-unlock-cancel").onclick = () => $("unlock-modal").classList.add("hidden");
   $("unlock-code-input").addEventListener("keydown", (e) => {
     if (e.key === "Enter") $("btn-unlock-confirm").click();

@@ -1,4 +1,4 @@
-# OfflineGraph
+# Varsna
 
 A fast, Desmos-inspired **graphing calculator web app** that works **online globally and offline** (as a Progressive Web App) on **Chromebooks, Windows, Mac, iPads, and phones** — zero external libraries, zero CDNs, zero installs.
 
@@ -10,10 +10,10 @@ Includes **all 9 regression models**, **subscripts & tilde `~` solving**, **stat
 
 Open one universal link on any device (Chromebook, Windows, Mac, iPad, or phone):
 
-- **Main Homepage (Student / Teacher / Practice):** **https://offlinegraph-teacher.onrender.com**
-- **Direct Calculator:** https://offlinegraph-teacher.onrender.com/student
-- **Direct Teacher Dashboard:** https://offlinegraph-teacher.onrender.com/teacher
-- **Health Check:** https://offlinegraph-teacher.onrender.com/health
+- **Main Homepage (Student / Teacher / Practice):** **https://varsna.onrender.com** *(after creating/renaming your Render service to `varsna`)*
+- **Direct Calculator:** https://varsna.onrender.com/student
+- **Direct Teacher Dashboard:** https://varsna.onrender.com/teacher
+- **Health Check:** https://varsna.onrender.com/health
 
 > **Works offline!** After visiting the calculator once in a browser, the built-in Service Worker (`sw.js`) caches the app so it keeps graphing with **zero internet**. You can also double-click `index.html` locally. *(After an update, press `⌘ + Shift + R` or `Ctrl + Shift + R` if your browser shows an older cached page.)*
 

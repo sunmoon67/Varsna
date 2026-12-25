@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: offlinegraph-teacher
+    name: varsna
     env: docker
     plan: free
     healthCheckPath: /health

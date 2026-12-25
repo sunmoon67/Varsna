@@ -1,4 +1,4 @@
-# Hosting OfflineGraph Internationally
+# Hosting Varsna Internationally
 
 The graphing calculator itself stays **100% offline-capable** (zero CDNs or external dependencies), while `teacher_server.py` can be hosted on any HTTPS server so teachers and students anywhere in the world can connect.
 
@@ -17,7 +17,7 @@ cloudflared tunnel --url http://localhost:8787
 It prints a public HTTPS URL like `https://random-words.trycloudflare.com`:
 - **Teachers open:** `https://random-words.trycloudflare.com/teacher`
 - **Students (browser) open:** `https://random-words.trycloudflare.com/student`
-- **Students (`OfflineGraph.app`)**: Click **Test Mode** → **Connect to Teacher Dashboard** → paste `https://random-words.trycloudflare.com` + the Join Code!
+- **Students (web or mobile):** Click **I'm a Student** on `https://random-words.trycloudflare.com` and enter the Join Code!
 
 ---
 
@@ -27,10 +27,11 @@ This folder already includes `Dockerfile`, `.dockerignore`, `render.yaml`, and `
 
 1. Push this folder to a GitHub repository.
 2. Go to [render.com](https://render.com) → **New +** → **Blueprint** (or **Web Service** → Docker) → select your repo.
-3. Click **Deploy**. In ~1 minute you get a permanent HTTPS URL like `https://offlinegraph-teacher.onrender.com`:
-   - Teacher Dashboard: `https://offlinegraph-teacher.onrender.com/teacher`
-   - Student Web App: `https://offlinegraph-teacher.onrender.com/student`
-   - Health Check: `https://offlinegraph-teacher.onrender.com/health`
+3. Click **Deploy**. In ~1 minute you get a permanent HTTPS URL like `https://varsna.onrender.com`:
+   - Main Homepage (Student & Teacher): `https://varsna.onrender.com/`
+   - Teacher Dashboard: `https://varsna.onrender.com/teacher`
+   - Student Web App: `https://varsna.onrender.com/student`
+   - Health Check: `https://varsna.onrender.com/health`
 
 *(Also works out of the box on **Railway**, **Fly.io** (`fly launch`), and **Google Cloud Run** (`gcloud run deploy --source .`).)*
 

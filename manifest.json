@@ -1,6 +1,6 @@
 {
-  "name": "OfflineGraph — Graphing Calculator",
-  "short_name": "OfflineGraph",
+  "name": "Varsna — Graphing Calculator",
+  "short_name": "Varsna",
   "description": "Fast, Desmos-inspired offline graphing calculator with regressions, stats, matrices, geometry, and classroom test mode.",
   "start_url": "/student",
   "display": "standalone",
