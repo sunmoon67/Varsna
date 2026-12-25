@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Varsna — Graphing Calculator &amp; Classroom Test Mode</title>
+  <link rel="icon" type="image/jpeg" href="logo.jpg" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <style>
@@ -12,7 +13,8 @@
     body { margin:0; min-height:100vh; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:radial-gradient(circle at top, #1b2a4a 0%, #0f172a 55%); color:var(--text); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px 16px; }
     .wrap { width:100%; max-width:920px; display:flex; flex-direction:column; gap:24px; }
     .hero { text-align:center; display:flex; flex-direction:column; align-items:center; gap:10px; }
-    .logo { width:56px; height:56px; border-radius:15px; background:linear-gradient(135deg,#2563eb,#0ea5e9); display:flex; align-items:center; justify-content:center; box-shadow:0 12px 32px rgba(14,165,233,0.35); }
+    .logo { width:92px; height:92px; border-radius:22px; overflow:hidden; display:flex; align-items:center; justify-content:center; box-shadow:0 14px 36px rgba(14,165,233,0.35); border:2px solid rgba(255,255,255,0.14); }
+    .logo img { width:100%; height:100%; object-fit:cover; display:block; }
     h1 { margin:0; font-size:34px; letter-spacing:-0.02em; }
     .sub { margin:0; color:var(--muted); font-size:15.5px; max-width:560px; line-height:1.5; }
     .grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
@@ -45,10 +47,8 @@
 <body>
   <div class="wrap">
     <div class="hero">
-      <div class="logo" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="30" height="30">
-          <path d="M2 16 C6 5, 10 21, 14 9 C16 4, 19 11, 22 7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
-        </svg>
+      <div class="logo">
+        <img src="logo.jpg" alt="Varsna mascot logo" />
       </div>
       <h1>Varsna</h1>
       <p class="sub">One website for graphing, regressions, stats, and classroom tests. Choose your role below to start.</p>
@@ -97,7 +97,12 @@
     </div>
 
     <div class="bottom-bar">
-      <a class="link-btn btn-ghost" href="/student">Just open the Calculator (Practice / Offline)</a>
+      <a class="link-btn btn-ghost" href="/student">Open Calculator (Works Offline)</a>
+      <a class="link-btn btn-ghost" href="/student?offlineTest=1">Offline Test Mode (Local PIN)</a>
+    </div>
+
+    <div id="offline-status" class="note hidden" style="background:rgba(245,158,11,0.16);border:1px solid rgba(251,191,36,0.45);color:#fde68a;padding:10px 14px;border-radius:10px;">
+      <strong>You're offline.</strong> The cloud Teacher Dashboard needs internet (or a local Wi-Fi hotspot running <code>python3 teacher_server.py</code>). Meanwhile, the <strong>Calculator</strong> and <strong>Offline Test Mode (Local PIN)</strong> work 100% offline!
     </div>
 
     <p class="note">
@@ -109,6 +114,14 @@
     const TEACHER_KEY = "varsna_teacher_session_v1";
     const STUDENT_KEY = "varsna_student_session_v1";
     const $ = (id) => document.getElementById(id);
+
+    function syncNetStatus() {
+      const box = $("offline-status");
+      if (box) box.classList.toggle("hidden", navigator.onLine);
+    }
+    window.addEventListener("online", syncNetStatus);
+    window.addEventListener("offline", syncNetStatus);
+    syncNetStatus();
 
     // Show quick resume banners if an active session is stored in this browser.
     try {
@@ -155,7 +168,9 @@
         }));
         location.href = "/student";
       } catch (_) {
-        $("s-err").textContent = "Could not reach server — wait a few seconds and try again.";
+        $("s-err").textContent = navigator.onLine
+          ? "Could not reach server — wait ~20s if waking up, then try again."
+          : "No internet! Use Offline Test Mode (Local PIN) or Open Calculator below.";
       }
     };
 
@@ -190,7 +205,9 @@
         }));
         location.href = "/teacher";
       } catch (_) {
-        $("t-err").textContent = "Could not reach server — wait a few seconds and try again.";
+        $("t-err").textContent = navigator.onLine
+          ? "Could not reach server — wait ~20s if waking up, then try again."
+          : "No internet! To monitor offline on local Wi-Fi, run teacher_server.py on one laptop.";
       }
     };
 

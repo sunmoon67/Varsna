@@ -2,7 +2,7 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-COPY teacher_server.py portal.html teacher.html index.html styles.css math_engine.js graph_renderer.js app.js manifest.json sw.js ./
+COPY teacher_server.py portal.html teacher.html index.html styles.css math_engine.js graph_renderer.js app.js manifest.json sw.js logo.jpg ./
 
 ENV PORT=8787
 EXPOSE 8787

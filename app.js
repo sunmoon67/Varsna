@@ -2839,4 +2839,12 @@
       activateLockdown(savedLock, isRefresh);
     }
   } catch (_) {}
+
+  // Auto-open Standalone Offline Test Mode modal when linked from /student?offlineTest=1
+  if (new URLSearchParams(location.search).get("offlineTest") === "1" && !lockdown.active) {
+    $("test-mode-type").value = "standalone";
+    $("teacher-fields").classList.add("hidden");
+    $("field-local-pin").classList.remove("hidden");
+    $("test-modal").classList.remove("hidden");
+  }
 })();
