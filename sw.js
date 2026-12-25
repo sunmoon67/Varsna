@@ -1,4 +1,4 @@
-const CACHE_NAME = "offlinegraph-v3";
+const CACHE_NAME = "offlinegraph-v4";
 const ASSETS = [
   "/",
   "/portal.html",

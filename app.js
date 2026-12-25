@@ -997,32 +997,105 @@
       res.textContent = `= ${formatResultValue(info.result)}`;
       metaEl.appendChild(res);
     } else if (info.regression) {
-      const box = document.createElement("div");
-      box.className = "reg-summary";
-      const paramsStr = Object.entries(info.regression.params)
-        .map(([k, v]) => `<strong>${k}</strong> = ${M.formatNumber(v, 4)}`)
-        .join(" &nbsp; ");
-      box.innerHTML =
-        `<div>${paramsStr}</div>` +
-        `<div><strong>R²</strong> = ${M.formatNumber(info.regression.r2, 5)} &nbsp; <strong>RMSE</strong> = ${M.formatNumber(info.regression.rmse, 4)}</div>`;
+      const card = document.createElement("div");
+      card.className = "desmos-reg-card";
 
-      const regAct = document.createElement("div");
-      regAct.className = "reg-actions";
-      const lbl = document.createElement("label");
-      lbl.className = "toggle-row";
-      lbl.style.fontSize = "11.5px";
-      const cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.checked = Boolean(item.showResiduals);
-      cb.onchange = () => {
-        item.showResiduals = cb.checked;
+      // Model dropdown right inside the regression card (exact Desmos feel!)
+      const hdr = document.createElement("div");
+      hdr.className = "desmos-reg-header";
+      const xVar = info.regression.xVarName || "x1";
+      const yVarMatch = /^\s*([a-zA-Z_]\w*)\s*~/.exec(item.expr);
+      const yVar = yVarMatch ? yVarMatch[1] : "y1";
+      const sel = document.createElement("select");
+      sel.className = "desmos-reg-select";
+      const regModels = [
+        [`${yVar} ~ m*${xVar} + b`, "Linear Regression"],
+        [`${yVar} ~ a*${xVar}^2 + b*${xVar} + c`, "Quadratic Regression"],
+        [`${yVar} ~ a*${xVar}^3 + b*${xVar}^2 + c*${xVar} + d`, "Cubic Regression"],
+        [`${yVar} ~ a*${xVar}^4 + b*${xVar}^3 + c*${xVar}^2 + d*${xVar} + f`, "Quartic Regression"],
+        [`${yVar} ~ a*exp(b*${xVar})`, "Exponential Regression"],
+        [`${yVar} ~ a*ln(${xVar}) + b`, "Logarithmic Regression"],
+        [`${yVar} ~ a*${xVar}^b`, "Power Regression"],
+        [`${yVar} ~ L/(1 + exp(-k*(${xVar} - x0)))`, "Logistic Regression"],
+        [`${yVar} ~ a*sin(b*${xVar} + c) + d`, "Sinusoidal Regression"],
+      ];
+      const normExpr = item.expr.replace(/\s+/g, "").replace(/₁/g, "1").replace(/_/g, "");
+      for (const [val, label] of regModels) {
+        const opt = document.createElement("option");
+        opt.value = val;
+        opt.textContent = label;
+        if (val.replace(/\s+/g, "") === normExpr) opt.selected = true;
+        sel.appendChild(opt);
+      }
+      sel.onchange = () => {
+        pushUndo();
+        item.expr = sel.value;
+        const inp = document.querySelector(`[data-input="${item.id}"]`);
+        if (inp) inp.value = item.expr;
+        recomputeAll();
+        updateAllMeta();
         requestDraw();
         saveToStorage();
       };
-      lbl.append(cb, document.createTextNode("Plot residuals"));
-      regAct.appendChild(lbl);
-      box.appendChild(regAct);
-      metaEl.appendChild(box);
+      hdr.appendChild(sel);
+      card.appendChild(hdr);
+
+      // EQUATION section (formatted with fitted numbers)
+      const eqSec = document.createElement("div");
+      eqSec.innerHTML = `<div class="desmos-reg-section-label">EQUATION</div>`;
+      const eqText = document.createElement("div");
+      eqText.className = "desmos-reg-eq";
+      let rhsPretty = info.parsed.raw.split("~")[1] || "";
+      for (const [k, v] of Object.entries(info.regression.params)) {
+        rhsPretty = rhsPretty.replace(new RegExp(`\\b${k}\\b`, "g"), M.formatNumber(v, 3));
+      }
+      rhsPretty = prettyMath(rhsPretty.replace(new RegExp(`\\b${xVar}\\b`, "g"), "x")).replace(/·x/g, "x");
+      eqText.textContent = info.regression.isScalar
+        ? Object.entries(info.regression.params).map(([k, v]) => `${k} = ${M.formatNumber(v, 5)}`).join("   ")
+        : `y = ${rhsPretty.trim()}`;
+      eqSec.appendChild(eqText);
+      card.appendChild(eqSec);
+
+      // STATISTICS + RESIDUALS 2-column layout (exact Desmos screenshot!)
+      if (!info.regression.isScalar) {
+        const cols = document.createElement("div");
+        cols.className = "desmos-reg-cols";
+
+        const statCol = document.createElement("div");
+        const xs = evalCache.evalCtx.vars[xVar] || [];
+        const ys = evalCache.evalCtx.vars[yVar] || [];
+        const rCorr = (Array.isArray(xs) && Array.isArray(ys) && xs.length >= 2 && ys.length >= 2) ? M.statCorr(xs, ys) : NaN;
+        statCol.innerHTML =
+          `<div class="desmos-reg-section-label">STATISTICS</div>` +
+          `<div class="desmos-reg-stats">` +
+          `<div><i>R</i>² = ${M.formatNumber(info.regression.r2, 4)}</div>` +
+          (Number.isFinite(rCorr) ? `<div><i>r</i> = ${M.formatNumber(rCorr, 4)}</div>` : "") +
+          `<div>RMSE = ${M.formatNumber(info.regression.rmse, 3)}</div>` +
+          `</div>`;
+
+        const resCol = document.createElement("div");
+        resCol.innerHTML = `<div class="desmos-reg-section-label">RESIDUALS</div>`;
+        const resLine = document.createElement("div");
+        resLine.className = "desmos-reg-stats";
+        resLine.innerHTML = `<i>e</i>₁`;
+        const plotBtn = document.createElement("button");
+        plotBtn.className = "plot-res-btn" + (item.showResiduals ? " active" : "");
+        plotBtn.textContent = item.showResiduals ? "hide" : "plot";
+        plotBtn.onclick = () => {
+          item.showResiduals = !item.showResiduals;
+          plotBtn.classList.toggle("active", item.showResiduals);
+          plotBtn.textContent = item.showResiduals ? "hide" : "plot";
+          requestDraw();
+          saveToStorage();
+        };
+        resLine.appendChild(plotBtn);
+        resCol.appendChild(resLine);
+
+        cols.append(statCol, resCol);
+        card.appendChild(cols);
+      }
+
+      metaEl.appendChild(card);
     }
 
     if (info.missingSliders && info.missingSliders.length > 0) {
@@ -1166,6 +1239,24 @@
         stBtn.textContent = "•••";
         stBtn.onclick = () => openStylePopover(item, dot);
         gutter.appendChild(stBtn);
+
+        if (item.type === "table") {
+          const fitBtn = document.createElement("button");
+          fitBtn.className = "zoom-fit-btn";
+          fitBtn.title = "Zoom Fit to Table Data";
+          fitBtn.textContent = "⊕";
+          fitBtn.onclick = () => {
+            const xs = item.rows.map((r) => parseFloat(r.x)).filter(Number.isFinite);
+            const ys = item.rows.map((r) => parseFloat(r.y)).filter(Number.isFinite);
+            if (!xs.length || !ys.length) return;
+            const xMin = Math.min(...xs), xMax = Math.max(...xs);
+            const yMin = Math.min(...ys), yMax = Math.max(...ys);
+            const px = Math.max(1, (xMax - xMin) * 0.25);
+            const py = Math.max(1, (yMax - yMin) * 0.25);
+            animateViewportTo({ xMin: xMin - px, xMax: xMax + px, yMin: yMin - py, yMax: yMax + py }, 260);
+          };
+          gutter.appendChild(fitBtn);
+        }
       } else if (item.type === "note") {
         const icon = document.createElement("span");
         icon.textContent = "“ ”";
@@ -1696,18 +1787,78 @@
     pop.classList.remove("hidden");
   }
 
-  // ── Keypad ───────────────────────────────────────────────────────────────
+  // ── Iconic Desmos 3-Column Bottom Keypad & Categorized Functions Menu ────
+  const DESMOS_LEFT_KEYS = [
+    { label: "x", ins: "x" }, { label: "y", ins: "y" }, { label: "a²", ins: "^2" }, { label: "aᵇ", ins: "^" },
+    { label: "(", ins: "(" }, { label: ")", ins: ")" }, { label: "<", ins: "<" }, { label: ">", ins: ">" },
+    { label: "|a|", ins: "|", pair: "|" }, { label: ",", ins: ", " }, { label: "≤", ins: "≤" }, { label: "≥", ins: "≥" },
+    { label: "aₓ", ins: "_" }, { label: "~", ins: " ~ " }, { label: "√", ins: "sqrt(" }, { label: "π", ins: "π" },
+  ];
+  const DESMOS_MID_KEYS = [
+    { label: "7", ins: "7", cls: "kp-num" }, { label: "8", ins: "8", cls: "kp-num" }, { label: "9", ins: "9", cls: "kp-num" }, { label: "÷", ins: "/" },
+    { label: "4", ins: "4", cls: "kp-num" }, { label: "5", ins: "5", cls: "kp-num" }, { label: "6", ins: "6", cls: "kp-num" }, { label: "×", ins: "*" },
+    { label: "1", ins: "1", cls: "kp-num" }, { label: "2", ins: "2", cls: "kp-num" }, { label: "3", ins: "3", cls: "kp-num" }, { label: "−", ins: "-" },
+    { label: "0", ins: "0", cls: "kp-num" }, { label: ".", ins: "." }, { label: "=", ins: "=" }, { label: "+", ins: "+" },
+  ];
+  const FUNCTIONS_MENU_CATS = [
+    { title: "TRIG FUNCTIONS", items: ["sin(", "cos(", "tan(", "csc(", "sec(", "cot("] },
+    { title: "INVERSE TRIG FUNCTIONS", items: ["asin(", "acos(", "atan(", "acsc(", "asec(", "acot("] },
+    { title: "HYPERBOLIC TRIG", items: ["sinh(", "cosh(", "tanh(", "csch(", "sech(", "coth(", "asinh(", "acosh(", "atanh("] },
+    { title: "STATISTICS", items: ["mean(", "median(", "stdev(", "stdevp(", "var(", "iqr(", "mad(", "quantile(", "corr(", "cov(", "total(", "length("] },
+    { title: "LIST OPERATIONS", items: ["min(", "max(", "sort(", "unique(", "reverse(", "cumsum(", "join("] },
+    { title: "VISUALIZATIONS", items: ["histogram(", "dotplot(", "boxplot("] },
+    { title: "PROBABILITY DISTRIBUTIONS", items: ["normaldist(0, 1, -1, 1)", "tdist(10, -2, 2)", "chi2dist(4, 0, 9.49)", "uniformdist(0, 10, 2, 6)", "binomialdist(10, 0.5, 4, 7)", "poissondist(4, 2, 6)", "expdist(1, 0, 2)", "normalcdf(", "invnorm(", "invt("] },
+    { title: "INFERENCE", items: ["ztest(", "ttest(", "zinterval(", "tinterval(", "propztest(", "propzinterval(", "chi2gof("] },
+    { title: "MATRICES", items: ["[[1,2],[3,4]]", "identity(3)", "det(", "inv(", "transpose(", "rref(", "trace(", "dot(", "cross("] },
+    { title: "NUMBER THEORY", items: ["gcd(", "lcm(", "mod(", "nCr(", "nPr(", "isprime(", "factors(", "primefactors(", "floor(", "ceil(", "round("] },
+    { title: "GEOMETRY", items: ["distance(", "midpoint(", "slope(", "angle(", "polygon(", "segment(", "circle(", "vector("] },
+    { title: "CALCULUS", items: ["deriv(", "f'(x)", "int(sin(x), 0, pi)", "sum(k=1, 10, ", "prod(k=1, 5, ", "ln(", "log(", "exp("] },
+  ];
+
   function renderKeypad() {
-    const grid = $("keypad-grid");
-    grid.innerHTML = "";
-    const keys = KEYPAD_TABS[activeKeypadTab] || KEYPAD_TABS.main;
-    for (const k of keys) {
-      const btn = document.createElement("button");
-      btn.className = "kp-key" + (k.cls ? ` ${k.cls}` : "");
-      btn.textContent = k.label;
-      btn.onmousedown = (e) => e.preventDefault(); // Keep focus inside input!
-      btn.onclick = () => handleKeypadPress(k);
-      grid.appendChild(btn);
+    const leftEl = $("dkp-left");
+    const midEl = $("dkp-mid");
+    const funcsPop = $("functions-popover");
+    if (!leftEl || !midEl || !funcsPop) return;
+
+    leftEl.innerHTML = "";
+    midEl.innerHTML = "";
+    funcsPop.innerHTML = "";
+
+    const buildKeys = (container, list) => {
+      for (const k of list) {
+        const btn = document.createElement("button");
+        btn.className = "kp-key" + (k.cls ? ` ${k.cls}` : "");
+        btn.textContent = k.label;
+        btn.onmousedown = (e) => e.preventDefault();
+        btn.onclick = () => handleKeypadPress(k);
+        container.appendChild(btn);
+      }
+    };
+    buildKeys(leftEl, DESMOS_LEFT_KEYS);
+    buildKeys(midEl, DESMOS_MID_KEYS);
+
+    for (const cat of FUNCTIONS_MENU_CATS) {
+      const sec = document.createElement("div");
+      const ttl = document.createElement("div");
+      ttl.className = "fn-cat-title";
+      ttl.textContent = cat.title;
+      const g = document.createElement("div");
+      g.className = "fn-cat-grid";
+      for (const ins of cat.items) {
+        const b = document.createElement("button");
+        const cleanLabel = ins.split("(")[0].replace("[[1,2],[3,4]]", "[[…]]");
+        b.textContent = cleanLabel;
+        b.title = ins;
+        b.onmousedown = (e) => e.preventDefault();
+        b.onclick = () => {
+          handleKeypadPress({ ins });
+          funcsPop.classList.add("hidden");
+        };
+        g.appendChild(b);
+      }
+      sec.append(ttl, g);
+      funcsPop.appendChild(sec);
     }
   }
 
@@ -2182,8 +2333,8 @@
   }
 
   function closePopovers(exceptId = null) {
-    ["examples-menu", "add-menu", "settings-popover", "style-popover"].forEach((id) => {
-      if (id !== exceptId) $(id).classList.add("hidden");
+    ["examples-menu", "add-menu", "settings-popover", "style-popover", "functions-popover"].forEach((id) => {
+      if (id !== exceptId) { const el = $(id); if (el) el.classList.add("hidden"); }
     });
   }
 
@@ -2291,16 +2442,33 @@
   });
   window.addEventListener("mouseup", () => { resizingSidebar = false; });
 
-  // Keypad toggle
-  $("btn-keypad").onclick = () => $("keypad").classList.toggle("hidden");
-  $("kp-close").onclick = () => $("keypad").classList.add("hidden");
-  document.querySelectorAll(".kp-tab").forEach((tab) => {
-    tab.onclick = () => {
-      activeKeypadTab = tab.dataset.tab;
-      document.querySelectorAll(".kp-tab").forEach((t) => t.classList.toggle("active", t === tab));
-      renderKeypad();
-    };
-  });
+  // Keypad toggle + Desmos right-column controls
+  $("btn-keypad").onclick = () => {
+    const kp = $("keypad");
+    kp.classList.toggle("hidden");
+    const arrow = $("kp-arrow");
+    if (arrow) arrow.textContent = kp.classList.contains("hidden") ? "▴" : "▾";
+    if (kp.classList.contains("hidden")) $("functions-popover").classList.add("hidden");
+  };
+  $("btn-functions").onmousedown = (e) => e.preventDefault();
+  $("btn-functions").onclick = (e) => {
+    e.stopPropagation();
+    $("functions-popover").classList.toggle("hidden");
+  };
+  $("kp-left").onmousedown = (e) => e.preventDefault();
+  $("kp-left").onclick = () => {
+    const inp = document.querySelector(`[data-input="${focusedItemId}"]`);
+    if (inp) { const p = Math.max(0, inp.selectionStart - 1); inp.focus(); inp.setSelectionRange(p, p); }
+  };
+  $("kp-right").onmousedown = (e) => e.preventDefault();
+  $("kp-right").onclick = () => {
+    const inp = document.querySelector(`[data-input="${focusedItemId}"]`);
+    if (inp) { const p = Math.min(inp.value.length, inp.selectionEnd + 1); inp.focus(); inp.setSelectionRange(p, p); }
+  };
+  $("kp-back").onmousedown = (e) => e.preventDefault();
+  $("kp-back").onclick = () => handleKeypadPress({ action: "backspace" });
+  $("kp-enter").onmousedown = (e) => e.preventDefault();
+  $("kp-enter").onclick = () => handleKeypadPress({ action: "enter" });
 
   // Angle mode toggle
   const setAngle = (m) => {

@@ -10,33 +10,24 @@
 </head>
 <body data-theme="light">
   <div id="app">
-    <!-- Top Header Bar -->
+    <!-- Top Header Bar (Desmos-style) -->
     <header class="topbar">
       <div class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20">
-            <path d="M2 16 C6 6, 10 20, 14 9 C16 4, 19 10, 22 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
-          </svg>
-        </div>
-        <a href="/" class="top-btn" style="text-decoration:none;height:26px;padding:0 8px;font-size:11.5px;" title="Back to Home (Student / Teacher)">← Home</a>
+        <a href="/" class="top-btn icon-only" style="text-decoration:none;" title="Back to Home (Student / Teacher)">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        </a>
         <input id="graph-title" type="text" value="Untitled Graph" aria-label="Graph title" />
-        <span class="offline-badge" title="100% offline — zero internet required">OFFLINE</span>
+        <button id="btn-save" class="top-btn save-blue" title="Download graph as JSON">Save</button>
       </div>
+
+      <div class="center-wordmark">offlinegraph</div>
 
       <div class="topbar-actions">
         <div class="menu-wrap">
           <button id="btn-examples" class="top-btn" title="Load preset example graphs">Examples</button>
           <div id="examples-menu" class="popover menu-popover hidden"></div>
         </div>
-        <button id="btn-undo" class="top-btn icon-only" title="Undo (Ctrl/Cmd+Z)">
-          <svg viewBox="0 0 24 24" width="16" height="16"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <button id="btn-redo" class="top-btn icon-only" title="Redo (Ctrl/Cmd+Shift+Z)">
-          <svg viewBox="0 0 24 24" width="16" height="16"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
         <button id="btn-test-mode" class="top-btn test-btn" title="Enter Test Lockdown Mode">Test Mode</button>
-        <div class="divider"></div>
-        <button id="btn-save" class="top-btn" title="Download graph as JSON">Save</button>
         <button id="btn-load" class="top-btn" title="Open saved JSON graph">Open</button>
         <input id="file-load" type="file" accept=".json,application/json" hidden />
         <button id="btn-export" class="top-btn" title="Export graph as PNG image">PNG</button>
@@ -67,18 +58,19 @@
               <button data-add="folder"><b>📁</b> Folder</button>
             </div>
           </div>
-          <span class="sidebar-hint">Enter adds row · Click dot to style</span>
+          <div class="undo-redo-group">
+            <button id="btn-undo" class="tb-icon-btn" title="Undo (Ctrl/Cmd+Z)">
+              <svg viewBox="0 0 24 24" width="17" height="17"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button id="btn-redo" class="tb-icon-btn" title="Redo (Ctrl/Cmd+Shift+Z)">
+              <svg viewBox="0 0 24 24" width="17" height="17"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+          <span id="angle-indicator" class="angle-pill" title="Click to toggle Radians / Degrees">RAD</span>
           <button id="btn-collapse" class="icon-btn" title="Hide expression panel">«</button>
         </div>
 
         <div id="expression-list" class="expression-list"></div>
-
-        <div class="sidebar-footer">
-          <button id="btn-keypad" class="keypad-toggle" title="Toggle on-screen math keypad">
-            <span>⌨</span> Keypad
-          </button>
-          <span id="angle-indicator" class="angle-pill" title="Click to toggle Radians / Degrees">RAD</span>
-        </div>
       </aside>
 
       <!-- Drag Handle to resize sidebar -->
@@ -135,24 +127,34 @@
           </div>
         </div>
 
-        <!-- On-Screen Scientific Keypad -->
-        <div id="keypad" class="keypad hidden">
-          <div class="keypad-tabs">
-            <button data-tab="main" class="kp-tab active">Main</button>
-            <button data-tab="trig" class="kp-tab">Trig</button>
-            <button data-tab="stats" class="kp-tab">Stats</button>
-            <button data-tab="dist" class="kp-tab">Dist/Infer</button>
-            <button data-tab="matrix" class="kp-tab">Matrix</button>
-            <button data-tab="geom" class="kp-tab">Num/Geom</button>
-            <button data-tab="calc" class="kp-tab">Calc</button>
-            <button id="kp-close" class="kp-close" title="Close keypad">✕</button>
-          </div>
-          <div id="keypad-grid" class="keypad-grid"></div>
-        </div>
-
         <!-- Live Cursor Coordinates -->
         <div id="cursor-readout" class="cursor-readout"></div>
+
+        <!-- Desmos-style floating keypad toggle pill (bottom-left of graph) -->
+        <button id="btn-keypad" class="desmos-kp-pill" title="Show / Hide Keypad">
+          <span>⌨</span> <span id="kp-arrow">▾</span>
+        </button>
       </main>
+    </div>
+
+    <!-- Iconic Desmos Full-Width Bottom Keypad Dock -->
+    <div id="keypad" class="desmos-keypad hidden">
+      <div class="dkp-inner">
+        <div id="dkp-left" class="dkp-group dkp-4x4"></div>
+        <div id="dkp-mid" class="dkp-group dkp-4x4"></div>
+        <div id="dkp-right" class="dkp-right">
+          <div class="dkp-funcs-wrap">
+            <button id="btn-functions" class="kp-key dkp-funcs-btn">functions</button>
+            <div id="functions-popover" class="popover functions-popover hidden"></div>
+          </div>
+          <div class="dkp-arrows">
+            <button id="kp-left" class="kp-key" title="Move cursor left">←</button>
+            <button id="kp-right" class="kp-key" title="Move cursor right">→</button>
+          </div>
+          <button id="kp-back" class="kp-key" title="Backspace">⌫</button>
+          <button id="kp-enter" class="kp-key dkp-enter" title="New line">↵</button>
+        </div>
+      </div>
     </div>
 
     <!-- Test Mode Lockdown Banner -->
