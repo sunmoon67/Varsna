@@ -146,11 +146,11 @@ class TeacherHandler(BaseHTTPRequestHandler):
                 })
             return
 
-        # Static file serving (teacher dashboard & optional browser student view)
+        # Static file serving (main URL opens calculator, /teacher opens dashboard)
         file_map = {
-            "/": "teacher.html",
-            "/teacher": "teacher.html",
+            "/": "index.html",
             "/student": "index.html",
+            "/teacher": "teacher.html",
         }
         rel = file_map.get(path, path.lstrip("/"))
         target = (ROOT_DIR / rel).resolve()

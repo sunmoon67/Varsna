@@ -1,0 +1,10 @@
+{
+  "name": "OfflineGraph — Graphing Calculator",
+  "short_name": "OfflineGraph",
+  "description": "Fast, Desmos-inspired offline graphing calculator with regressions, stats, matrices, geometry, and classroom test mode.",
+  "start_url": "/student",
+  "display": "standalone",
+  "background_color": "#14161c",
+  "theme_color": "#20242c",
+  "icons": []
+}
