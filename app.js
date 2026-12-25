@@ -246,6 +246,13 @@
     document.querySelector(".topbar").style.visibility = "hidden";
     postNativeLockdown(true);
 
+    // Enter browser fullscreen when running on web (/student)
+    if (!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.lockdown)) {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    }
+
     // Clear previous work if starting fresh? Keep canvas clean or keep student work; just recompute restrictions.
     recomputeAll();
     renderExpressionList();
@@ -279,6 +286,9 @@
     $("unlock-modal").classList.add("hidden");
     document.querySelector(".topbar").style.visibility = "visible";
     postNativeLockdown(false);
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
     recomputeAll();
     renderExpressionList();
     requestDraw();
@@ -312,6 +322,12 @@
       $("lock-conn").textContent = "○ Offline (retrying…)";
     }
   }
+
+  window.addEventListener("beforeunload", (e) => {
+    if (!lockdown.active) return;
+    e.preventDefault();
+    e.returnValue = "Test Lockdown Mode is active. Teacher unlock code required.";
+  });
 
   window.addEventListener("blur", () => {
     if (!lockdown.active) return;
@@ -365,7 +381,11 @@
       $("test-modal").classList.add("hidden");
       activateLockdown({ mode: "standalone", studentName: name, localPin: pin, restrictions });
     } else {
-      const serverUrl = $("test-server-url").value.trim().replace(/\/+$/, "");
+      let serverUrl = $("test-server-url").value.trim().replace(/\/+(teacher|student)\/?$/i, "").replace(/\/+$/, "");
+      if (serverUrl && !/^https?:\/\//i.test(serverUrl)) {
+        serverUrl = `https://${serverUrl}`;
+        $("test-server-url").value = serverUrl;
+      }
       const joinCode = $("test-join-code").value.trim();
       if (!serverUrl || !joinCode) {
         $("test-setup-error").textContent = "Enter both Teacher Server URL and Join Code.";
@@ -393,7 +413,7 @@
           restrictions: Object.assign(restrictions, data.restrictions || {}),
         });
       } catch (err) {
-        $("test-setup-error").textContent = "Cannot reach teacher server (check URL & local Wi-Fi).";
+        $("test-setup-error").textContent = `Cannot reach ${serverUrl} (check URL & wait ~30s if Render is waking up).`;
       }
     }
   };

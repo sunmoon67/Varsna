@@ -34,8 +34,13 @@ private let nativeDownloadBridgeJS = """
 })();
 """
 
+final class KioskWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
-    private var window: NSWindow!
+    private var window: KioskWindow!
     private var webView: WKWebView!
     private var isLockedDown = false
     private var savedFrame: NSRect = .zero
@@ -67,7 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUI
             height: winH
         )
 
-        window = NSWindow(
+        window = KioskWindow(
             contentRect: winRect,
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
@@ -147,12 +152,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUI
                 .disableForceQuit,
             ]
             NSApp.presentationOptions = kioskOptions
-            window.level = .screenSaver
+            window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 1)
             window.styleMask = [.borderless]
             if let screen = window.screen ?? NSScreen.main {
                 window.setFrame(screen.frame, display: true, animate: false)
             }
             window.makeKeyAndOrderFront(nil)
+            window.makeFirstResponder(webView)
             NSApp.activate(ignoringOtherApps: true)
         } else {
             NSApp.presentationOptions = []
