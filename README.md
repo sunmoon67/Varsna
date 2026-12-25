@@ -1,56 +1,70 @@
+<div align="center">
+
+<img src="logo.jpg" alt="Varsna mascot logo" width="128" style="border-radius: 28px;" />
+
 # Varsna
 
-A fast, Desmos-inspired **graphing calculator web app** that works **online globally and offline** (as a Progressive Web App) on **Chromebooks, Windows, Mac, iPads, and phones** — zero external libraries, zero CDNs, zero installs.
+**A sleek, Desmos-inspired graphing calculator built for classrooms — works globally online *and* 100% offline.**
 
-Includes **all 9 regression models**, **subscripts & tilde `~` solving**, **statistics, probability distributions, inference, matrices, geometry, number theory**, **visual definite integrals**, and a **Teacher Monitor Dashboard with Test Lockdown Mode**.
+[![Try Varsna Live](https://img.shields.io/badge/Try_Varsna_Live-Open_App-2f72dc?style=for-the-badge)](https://varsna.onrender.com)
+[![Offline PWA](https://img.shields.io/badge/Works_Offline-PWA-22c55e?style=for-the-badge)](#offline-mode)
+[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-f59e0b?style=for-the-badge)](#project-structure)
+[![License: MIT](https://img.shields.io/badge/License-MIT-8b5cf6?style=for-the-badge)](LICENSE)
 
----
+*One link for students, teachers, and solo practice — on Chromebooks, iPads, Windows, Mac, and phones.*
 
-## Live Website
-
-Open one universal link on any device (Chromebook, Windows, Mac, iPad, or phone):
-
-- **Main Homepage (Student / Teacher / Practice):** **https://varsna.onrender.com** *(after creating/renaming your Render service to `varsna`)*
-- **Direct Calculator:** https://varsna.onrender.com/student
-- **Direct Teacher Dashboard:** https://varsna.onrender.com/teacher
-- **Health Check:** https://varsna.onrender.com/health
-
-> **Works offline!** After visiting the calculator once in a browser, the built-in Service Worker (`sw.js`) caches the app so it keeps graphing with **zero internet**. You can also double-click `index.html` locally. *(After an update, press `⌘ + Shift + R` or `Ctrl + Shift + R` if your browser shows an older cached page.)*
+</div>
 
 ---
 
-## Classroom Mode: Teacher Dashboard & Test Lockdown
+<p align="center">
+  <img src="bg.svg" alt="Varsna digitized Kandinsky geometric background" width="100%" />
+</p>
 
-### 1. Host Globally on Render.com (Free Tier)
-This repo includes `Dockerfile`, `.dockerignore`, `render.yaml`, and `Procfile`.
-1. Sign in to [render.com](https://render.com) with GitHub.
-2. Click **New +** → **Blueprint** → select **`offline-graphing-calc`**.
-3. Use Branch: **`main`**, Blueprint Path: **`render.yaml`**, click **Apply**.
+## Why Varsna?
 
-*(On Render's free tier, the server sleeps after ~15 minutes of inactivity and wakes in ~20–30s on the first load. See [DEPLOY.md](DEPLOY.md) for Cloudflare Tunnel, Fly.io, Railway, and Cloud Run.)*
-
-### 2. Run Locally (Optional)
-```bash
-python3 teacher_server.py
-```
-- Calculator: `http://localhost:8787/`
-- Teacher Dashboard: `http://localhost:8787/teacher`
-
-### 3. Run a Test Session
-1. **Teacher:** Open **`/teacher`** → optionally enter a custom Unlock Code and check feature restrictions (**Disable Regressions**, **Disable Calculus**, **Disable Distributions & Inference**) → click **Create Test Session**.
-   - Active sessions persist across page refreshes in `localStorage`. Click **End / New Session** when done.
-2. Share the **Join Code** (hyphens optional — `482-915` and `482915` both work). Keep the **6-digit Unlock Code** private.
-3. **Students:** Open **`/`** (or **`/student`**) → click **Test Mode** → select **Connect to Teacher Dashboard** → enter name + Join Code *(server URL auto-fills!)* → click **Start Test Lockdown**.
-   - Enters browser fullscreen, shows a lockdown banner with timer, warns on tab close (`beforeunload`), and tracks **Focus Lost** events.
-4. **Monitor live on `/teacher`:**
-   - Status refreshes every 2 seconds (`Active`, `Idle`, `Focus Lost`, `Disconnected`, `Unlocked`)
-   - Elapsed time, expression count, and **Focus Lost** warnings
-   - Send individual **Messages**, **Broadcast to All**, or remotely **Unlock** one student / **Unlock ALL**
-   - Brute-force protection: 8 wrong unlock tries trigger a 30-second lockout
+| Feature | Varsna |
+| --- | :---: |
+| **Works 100% offline** after one visit (Service Worker PWA) | Yes |
+| **Single universal website** for Students, Teachers & Practice | Yes |
+| **All 9 regression models** + residuals & `R²` / `RMSE` | Yes |
+| **Live Teacher Dashboard** with Join Codes & Focus-Lost alerts | Yes |
+| **Refresh-proof Test Lockdown Mode** + 6-digit Unlock Code | Yes |
+| **Desmos-style typing shortcuts** (`int`, `sum`, `prod`, `table`, `pi`, `sqrt`) | Yes |
+| **Zero external libraries / CDNs** (100% self-contained) | Yes |
+| **Free & open-source (MIT)** | Yes |
 
 ---
 
-## Features
+## Live Links
+
+- **Main Homepage (Choose Student, Teacher, or Practice):** [https://varsna.onrender.com](https://varsna.onrender.com) *(or [backup mirror](https://offlinegraph-teacher.onrender.com))*
+- **Direct Graphing Calculator:** `/student`
+- **Direct Teacher Dashboard:** `/teacher`
+- **Health Check:** `/health`
+
+> *(On Render's free tier, the server sleeps after ~15 minutes of inactivity and wakes in ~20–30s on the first visit. After loading once, the calculator itself runs instantaneously offline!)*
+
+---
+
+## Use It in 30 Seconds
+
+### For Students
+1. Open the homepage and click **I'm a Student**.
+2. Enter your name and the teacher's **Join Code** (hyphens optional — `482-915` or `482915`).
+3. Click **Join Test & Start** to launch straight into the calculator in fullscreen lockdown mode.
+
+*(Just want to graph or study? Click **Open Calculator (Works Offline)** — no code needed!)*
+
+### For Teachers
+1. Open the homepage and click **I'm a Teacher**.
+2. Optionally set a custom **Unlock Code** and toggle feature restrictions (**Disable Regressions**, **Disable Calculus**, **Disable Distributions**).
+3. Click **Create Test Session** → share the **Join Code** with students and keep the **6-digit Unlock Code** secret.
+4. Watch your live roster update every 2 seconds: status (`Active`, `Idle`, `Focus Lost`, `Disconnected`, `Unlocked`), elapsed time, expression count, **Violations**, and **Last Event** — plus **Message**, **Broadcast to All**, and remote **Unlock / Unlock ALL**.
+
+---
+
+## Full Math & Graphing Power
 
 ### All 9 Regression Models (Table Dropdown + Manual `~` Syntax)
 1. **Linear Regression** — `y₁ ~ m*x₁ + b`
@@ -63,22 +77,56 @@ python3 teacher_server.py
 8. **Logistic Regression** — `y₁ ~ L / (1 + exp(-k*(x₁ - x0)))`
 9. **Sinusoidal Regression** — `y₁ ~ a*sin(b*x₁ + c) + d`
 
-- Displays fitted parameters, **`R²`**, **`RMSE`**, and a **`Plot residuals`** toggle.
-- **Subscripts & Tilde Solving:** `x_1`, `x₁`, and `x1` work interchangeably (plus an `aₓ` subscript button), and scalar tilde solving works too (`2*k ~ 10`, `k + 3 ~ 2*k - 1`).
+Each regression renders a clean Desmos-style card with an inline model dropdown, **`EQUATION`**, **`STATISTICS`** (`R²`, `r`, `RMSE`), and **`RESIDUALS`** (`e₁ [plot]` toggle).
 
-### Organized 7-Tab On-Screen Keypad (`Keypad` button)
-- **Main:** variables, `aₓ` subscript, `~`, `π`, `e`, `√`, `|a|`, powers, inequalities, numbers
-- **Trig:** `sin`, `cos`, `tan`, `csc`, `sec`, `cot`, inverse trig (`sin⁻¹`/`asin`… `acot`, `atan2`), hyperbolic (`sinh`, `cosh`, `tanh`, `csch`, `sech`, `coth`, `asinh`, `acosh`, `atanh`)
-- **Stats & Lists:** `histogram`, `boxplot` (median + 1.5×IQR outliers), `dotplot`, `mean`, `median`, `stdev`, `stdevp`, `var`, `IQR`, `MAD`, `quantile`, `total`, `min`, `max`, `corr`, `cov`, `sort`, `unique`, `reverse`, `cumsum`, `join`, `length`, plus instant **Table `Stats` cards**
-- **Dist & Infer:** `normaldist`, `tdist`, `binomialdist`, `poissondist`, `uniformdist`, `expdist`, `chi2dist` (with shaded probabilities), `invnorm`, `invt`, `zscore`, `erf`, **`ztest`**, **`ttest`**, **`zinterval`**, **`tinterval`**, **`propztest`**, **`propzinterval`**, **`chi2gof`**
-- **Matrix:** `[[...]]`, `matrix`, `identity`, `det`, `inv`, `transpose`, `rref`, `trace`, `dims`, `dot`, `cross`, matrix `+`, `-`, `*`, `A⁻¹`, `A^n`
-- **Num & Geom:** `distance`, `midpoint`, `slope`, `angle`, **`polygon`**, **`segment`**, **`circle`**, **`vector`**, `gcd`, `lcm`, `mod`, `n!`, `nCr`, `nPr`, `isprime`, `factors`, `primefactors`, `floor`, `ceil`, `round`, `ln`, `log`, `log2`, `exp`
-- **Calc:** `deriv`, `f'(x)` / `f''(x)`, **`int(...)` visual shaded signed area**, `∑`, `∏`, `∞`
+### Desmos-Style Typing Shortcuts & Autocomplete
+Just type naturally — Varsna converts and suggests as you go:
+- **`table`** → turns the row into an interactive `(x₁, y₁)` Table
+- **`note`** / **`folder`** → turns the row into a Note or Folder
+- **`int(`** → **`∫(`** *(shades exact positive/negative signed area!)*
+- **`sum(`** → **`∑(`**, **`prod(`** → **`∏(`**, **`sqrt(`** → **`√(`**
+- **`pi`** → **`π`**, **`theta`** → **`θ`**, **`tau`** → **`τ`**, **`inf`** → **`∞`**
+- **`<=`** → **`≤`**, **`>=`** → **`≥`**, **`!=`** → **`≠`**
+- **Subscripts:** `x_1`, `x₁`, and `x1` all work interchangeably — plus scalar tilde solving (`2*k ~ 10`).
 
-### Graphing & UI
-- Explicit `y = f(x)` (asymptote-safe + list curve families), inverse `x = f(y)`, implicit equations via **Marching Squares**, inequalities & shaded bands, polar (`r = 3cos(4θ)`) with optional **Polar Grid**, parametric `(x(t), y(t))`, draggable points, folders, notes, and tables.
-- Auto-discovered **roots, y-intercepts, local extrema, and intersections** — hover or click to pin coordinates.
-- Smooth pan & cursor-centered zoom (mouse wheel, trackpad, touch pinch), Light / Dark / Projector themes, `π`-radians x-axis, Radians/Degrees toggle, Undo/Redo, JSON Save/Open, PNG export, and built-in **Examples** gallery.
+### Categorized `functions` Menu (Bottom Keypad)
+- **Trig, Inverse Trig & Hyperbolic:** `sin`, `cos`, `tan`, `csc`, `sec`, `cot`, `sin⁻¹`/`asin`… `acot`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`
+- **Stats & Visualizations:** `histogram`, `boxplot` (median + 1.5×IQR outliers), `dotplot`, `mean`, `median`, `stdev`, `stdevp`, `var`, `IQR`, `MAD`, `quantile`, `corr`, `cov`, `total`, `sort`, `unique`, `reverse`, `cumsum`, plus one-click Table **`Stats`** cards
+- **Probability Distributions & Inference:** `normaldist`, `tdist`, `binomialdist`, `poissondist`, `uniformdist`, `expdist`, `chi2dist` (with shaded probabilities!), `invnorm`, `invt`, `zscore`, `ztest`, `ttest`, `zinterval`, `tinterval`, `propztest`, `propzinterval`, `chi2gof`
+- **Matrices:** `[[...]]`, `identity`, `det`, `inv`, `transpose`, `rref`, `trace`, `dims`, `dot`, `cross`, matrix `+`, `-`, `*`, `A⁻¹`, `A^n`
+- **Number Theory & Geometry:** `gcd`, `lcm`, `mod`, `n!`, `nCr`, `nPr`, `isprime`, `factors`, `primefactors`, `distance`, `midpoint`, `slope`, `angle`, **`polygon`**, **`segment`**, **`circle`**, **`vector`**
+- **Calculus:** `deriv`, `f'(x)` / `f''(x)`, visual shaded **`∫`**, `∑`, `∏`
+
+### Butter-Smooth Graphing Canvas
+- **Momentum / inertia panning**, **cubic ease-out zoom animations**, **double-click zoom**, **Shift + Drag box-zoom**, and **touch pinch zoom**.
+- **Adaptive Marching Squares** for crisp implicit curves (like `(x² + y² - 1)³ - x²y³ = 0`).
+- **Auto-discovered key points** (roots, y-intercept, extrema, intersections) — hover or click to pin!
+- **Snap crosshairs** when tracing any curve + **draggable points** + **one-click `▦ Table` conversion**.
+- **Animated sliders** with speed (`0.5×`–`4×`) and loop modes (`⇄` bounce, `↻` repeat, `→|` once).
+- **Light / Dark / Projector themes**, **`π`-radians axis**, **Polar Grid**, **Radians / Degrees**, Undo/Redo, JSON Save/Open, PNG Export, and **Examples** gallery.
+
+---
+
+## Offline Mode
+
+- **Solo graphing & Offline Test Mode (Local PIN):** Visit once, then turn Wi-Fi completely off — everything runs locally via the Service Worker (`sw.js`).
+- **No-internet classroom monitoring:** Connect teacher and student devices to the **same local Wi-Fi router or hotspot** (internet not required) and run:
+  ```bash
+  python3 teacher_server.py
+  ```
+  Then share the printed `http://<teacher-ip>:8787` URL.
+
+*(Browser note: websites detect tab switches, window blurs, fullscreen exits, and refreshes — and persist lockdown across reloads — but OS-level shortcuts like `Alt+Tab`/`⌘Q` can only be blocked by managed OS kiosk modes.)*
+
+---
+
+## Self-Host in 1 Minute
+
+Deploy your own copy for free with `Dockerfile`, `render.yaml`, or `Procfile`:
+- **Render.com:** New + → Blueprint → connect this repo → **Apply**
+- **Fly.io / Railway / Cloud Run:** works out of the box with zero configuration!
+
+See [DEPLOY.md](DEPLOY.md) for full details.
 
 ---
 
@@ -86,9 +134,19 @@ python3 teacher_server.py
 
 | File | Purpose |
 | --- | --- |
-| `index.html`, `styles.css`, `app.js` | Calculator web app, keypad, sliders, tables, Test Lockdown Mode |
-| `math_engine.js` | Custom `eval`-free parser, evaluator, calculus, stats, matrices, geometry, inference, and 9-model regression solver |
-| `graph_renderer.js` | High-DPI Canvas 2D renderer (grids, curves, Marching Squares, shaded integrals, charts, distributions, geometry, residuals) |
-| `sw.js`, `manifest.json` | Offline PWA Service Worker & web manifest |
+| `portal.html` | Unified Student / Teacher / Practice homepage with Kandinsky background & mascot logo |
+| `index.html`, `styles.css`, `app.js` | Desmos-style calculator, bottom keypad, floating `functions` menu, autocomplete & lockdown mode |
+| `math_engine.js` | Zero-dependency, `eval`-free parser, calculus, stats, inference, matrices, geometry & 9-model regression solver |
+| `graph_renderer.js` | High-DPI Canvas 2D renderer with inertia pan, Marching Squares, shaded integrals, charts & crosshairs |
 | `teacher_server.py`, `teacher.html` | Zero-dependency Python server & live Teacher Monitor Dashboard |
-| `Dockerfile`, `.dockerignore`, `render.yaml`, `Procfile`, `DEPLOY.md` | Cloud deployment configuration & guide |
+| `sw.js`, `manifest.json`, `logo.jpg`, `bg.svg` | Offline PWA support, custom mascot logo & crisp digitized vector background |
+
+---
+
+<div align="center">
+
+**If Varsna helped you or your classroom, give it a ⭐ star and share it!**
+
+Made with curiosity & math · [MIT License](LICENSE)
+
+</div>
