@@ -156,6 +156,8 @@
       this.hoverKeyPoint = null;
       this.hoverTrace = null;
       this.draggablePoints = [];
+      this.isInteracting = false;
+      this.zoomBox = null; // { x1, y1, x2, y2 } for Shift+Drag box zoom
     }
 
     resize(w, h) {
@@ -630,9 +632,9 @@
 
       if (parsed.fullAst) return;
 
-      const cellPx = 5;
-      const nx = Math.min(240, Math.max(60, Math.ceil(this.width / cellPx)));
-      const ny = Math.min(180, Math.max(48, Math.ceil(this.height / cellPx)));
+      const cellPx = this.isInteracting ? 9 : 4;
+      const nx = Math.min(280, Math.max(48, Math.ceil(this.width / cellPx)));
+      const ny = Math.min(210, Math.max(38, Math.ceil(this.height / cellPx)));
       const dx = (vp.xMax - vp.xMin) / nx;
       const dy = (vp.yMax - vp.yMin) / ny;
 
@@ -1327,17 +1329,49 @@
         ctx.beginPath(); ctx.arc(sx, sy, isHover || isPinned ? 5.5 : 3.6, 0, Math.PI * 2);
         ctx.fillStyle = isHover || isPinned ? pal.keyDotActive : pal.keyDot;
         ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = pal.bg; ctx.stroke();
-        if (isPinned || isHover) this._drawTooltip(ctx, sx, sy, formatCoord(kp.x, kp.y), pal, isPinned ? kp.color : null);
+        if (isPinned || isHover) {
+          const tip = isHover ? `${formatCoord(kp.x, kp.y)} · ${kp.label}` : formatCoord(kp.x, kp.y);
+          this._drawTooltip(ctx, sx, sy, tip, pal, isPinned ? kp.color : null);
+        }
       }
 
-      // Pass 4: Hover curve trace
+      // Pass 4: Hover curve trace with crisp axis crosshairs
       if (this.hoverTrace && !this.hoverKeyPoint) {
         const ht = this.hoverTrace;
         const sx = this.xToScreen(ht.x), sy = this.yToScreen(ht.y);
-        ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+        const ox = this.xToScreen(0), oy = this.yToScreen(0);
+        ctx.save();
+        ctx.strokeStyle = hexToRgba(ht.color, 0.42);
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(sx, sy); ctx.lineTo(sx, Math.max(0, Math.min(this.height, oy)));
+        ctx.moveTo(sx, sy); ctx.lineTo(Math.max(0, Math.min(this.width, ox)), sy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        ctx.beginPath(); ctx.arc(sx, sy, 6.2, 0, Math.PI * 2);
         ctx.fillStyle = ht.color; ctx.fill();
-        ctx.lineWidth = 2; ctx.strokeStyle = pal.bg; ctx.stroke();
+        ctx.lineWidth = 2.2; ctx.strokeStyle = pal.bg; ctx.stroke();
         this._drawTooltip(ctx, sx, sy, formatCoord(ht.x, ht.y), pal, ht.color);
+      }
+
+      // Pass 5: Box-zoom overlay (Shift+Drag)
+      if (this.zoomBox) {
+        const zb = this.zoomBox;
+        const x = Math.min(zb.x1, zb.x2);
+        const y = Math.min(zb.y1, zb.y2);
+        const w = Math.abs(zb.x2 - zb.x1);
+        const h = Math.abs(zb.y2 - zb.y1);
+        ctx.save();
+        ctx.fillStyle = "rgba(45, 112, 179, 0.14)";
+        ctx.strokeStyle = "rgba(45, 112, 179, 0.85)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 4]);
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeRect(x, y, w, h);
+        ctx.restore();
       }
 
       ctx.restore();

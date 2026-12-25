@@ -903,6 +903,28 @@
   }
 
   // ── UI Rendering ─────────────────────────────────────────────────────────
+  const SUB_DIGITS = "₀₁₂₃₄₅₆₇₈₉";
+  const SUP_CHARS = { "0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹","-":"⁻","+":"⁺" };
+
+  function prettyMath(raw) {
+    if (!raw) return "";
+    let s = String(raw)
+      .replace(/\bpi\b/g, "π")
+      .replace(/\btheta\b/g, "θ")
+      .replace(/\binf\b|\binfinity\b/g, "∞")
+      .replace(/\bsqrt\s*\(/g, "√(")
+      .replace(/\basin\b/g, "sin⁻¹")
+      .replace(/\bacos\b/g, "cos⁻¹")
+      .replace(/\batan\b/g, "tan⁻¹")
+      .replace(/<=/g, "≤")
+      .replace(/>=/g, "≥")
+      .replace(/!=/g, "≠")
+      .replace(/\*/g, "·")
+      .replace(/([a-zA-Z])_?(\d+)/g, (_, ch, num) => ch + num.split("").map((d) => SUB_DIGITS[+d]).join(""))
+      .replace(/\^([+-]?\d+)/g, (_, exp) => exp.split("").map((c) => SUP_CHARS[c] || c).join(""));
+    return s;
+  }
+
   function formatResultValue(v) {
     if (Array.isArray(v)) {
       if (v.length > 8) return `[${v.slice(0, 6).map((x) => M.formatNumber(x, 3)).join(", ")}, …] (${v.length})`;
@@ -1020,6 +1042,32 @@
         saveToStorage();
       });
       metaEl.appendChild(btn);
+    }
+
+    // One-click Desmos-style Convert to Table for explicit functions!
+    if ((info.kind === "explicit_y" || (info.kind === "func_def" && info.parsed.params.length === 1)) && (!info.missingSliders || info.missingSliders.length === 0)) {
+      const tblBtn = document.createElement("button");
+      tblBtn.className = "mini-btn";
+      tblBtn.title = "Generate table of values (x, f(x))";
+      tblBtn.textContent = "▦ Table";
+      tblBtn.onclick = () => {
+        pushUndo();
+        const ast = info.kind === "func_def" ? info.parsed.bodyAst : info.parsed.ast;
+        const param = info.kind === "func_def" ? info.parsed.params[0] : "x";
+        const xs = [-2, -1, 0, 1, 2];
+        const rows = xs.map((xv) => {
+          const yv = M.evalNode(ast, { [param]: xv }, evalCache.evalCtx);
+          return { x: String(xv), y: Number.isFinite(yv) ? M.formatNumber(yv, 4) : "" };
+        });
+        const idx = items.findIndex((x) => x.id === item.id);
+        const tbl = makeItem({ type: "table", rows, color: item.color, connectPoints: false });
+        items.splice(idx + 1, 0, tbl);
+        recomputeAll();
+        renderExpressionList();
+        requestDraw();
+        saveToStorage();
+      };
+      metaEl.appendChild(tblBtn);
     }
   }
 
@@ -1363,22 +1411,48 @@
           }
         };
 
+        const dup = document.createElement("button");
+        dup.className = "delete-btn";
+        dup.textContent = "⧉";
+        dup.title = "Duplicate expression";
+        dup.onclick = () => {
+          pushUndo();
+          const idx = items.findIndex((x) => x.id === item.id);
+          const clone = makeItem(JSON.parse(JSON.stringify(Object.assign({}, item, { id: undefined }))));
+          items.splice(idx + 1, 0, clone);
+          recomputeAll();
+          renderExpressionList();
+          requestDraw();
+          saveToStorage();
+        };
+
         const del = document.createElement("button");
         del.className = "delete-btn";
         del.textContent = "✕";
         del.title = "Delete expression";
         del.onclick = () => deleteItem(item.id);
-        line.append(input, del);
+        line.append(input, dup, del);
         body.appendChild(line);
+
+        // Live pretty-math preview (renders x², π, θ, √, subscripts cleanly!)
+        const prettyEl = document.createElement("div");
+        prettyEl.className = "expr-pretty";
+        prettyEl.dataset.pretty = item.id;
+        const pTxt = prettyMath(item.expr);
+        prettyEl.textContent = pTxt && pTxt !== item.expr ? pTxt : "";
+        body.appendChild(prettyEl);
 
         const meta = document.createElement("div");
         meta.className = "expr-meta";
         meta.dataset.meta = item.id;
         body.appendChild(meta);
 
-        // Slider UI for variable assignments
+        // Slider UI for variable assignments (with speed + loop controls!)
         const info = evalCache.byId[item.id];
         if (info && info.kind === "var_assign" && item.slider && typeof info.result === "number") {
+          item.slider.speed = item.slider.speed || 1;
+          item.slider.loop = item.slider.loop || "bounce"; // "bounce" | "repeat" | "once"
+
           const sRow = document.createElement("div");
           sRow.className = "slider-row";
 
@@ -1416,6 +1490,31 @@
           maxIn.value = item.slider.max;
           maxIn.title = "Slider maximum";
 
+          const spdBtn = document.createElement("button");
+          spdBtn.className = "mini-btn slider-opt";
+          spdBtn.title = "Animation speed";
+          spdBtn.textContent = `${item.slider.speed}×`;
+          spdBtn.onclick = () => {
+            const speeds = [0.5, 1, 2, 4];
+            const nxt = speeds[(speeds.indexOf(item.slider.speed) + 1) % speeds.length];
+            item.slider.speed = nxt;
+            spdBtn.textContent = `${nxt}×`;
+            saveToStorage();
+          };
+
+          const loopBtn = document.createElement("button");
+          loopBtn.className = "mini-btn slider-opt";
+          const loopIcons = { bounce: "⇄", repeat: "↻", once: "→|" };
+          loopBtn.title = "Animation loop mode";
+          loopBtn.textContent = loopIcons[item.slider.loop] || "⇄";
+          loopBtn.onclick = () => {
+            const modes = ["bounce", "repeat", "once"];
+            const nxt = modes[(modes.indexOf(item.slider.loop) + 1) % modes.length];
+            item.slider.loop = nxt;
+            loopBtn.textContent = loopIcons[nxt];
+            saveToStorage();
+          };
+
           minIn.onchange = () => {
             const v = parseFloat(minIn.value);
             if (Number.isFinite(v)) { item.slider.min = v; range.min = v; saveToStorage(); }
@@ -1434,7 +1533,7 @@
             saveToStorage();
           };
 
-          sRow.append(playBtn, minIn, range, maxIn);
+          sRow.append(playBtn, minIn, range, maxIn, spdBtn, loopBtn);
           body.appendChild(sRow);
         }
 
@@ -1467,7 +1566,14 @@
 
   function updateAllMeta() {
     for (const item of items) {
-      if (item.type === "expr") updateRowMeta(item);
+      if (item.type === "expr") {
+        updateRowMeta(item);
+        const prettyEl = document.querySelector(`[data-pretty="${item.id}"]`);
+        if (prettyEl) {
+          const pTxt = prettyMath(item.expr);
+          prettyEl.textContent = pTxt && pTxt !== item.expr ? pTxt : "";
+        }
+      }
     }
   }
 
@@ -1513,10 +1619,19 @@
         anyPlaying = true;
         const min = item.slider.min;
         const max = item.slider.max;
-        const speed = (max - min) * 0.25;
+        const mult = item.slider.speed || 1;
+        const speed = (max - min) * 0.25 * mult;
+        const loop = item.slider.loop || "bounce";
         let next = info.result + item.slider.dir * speed * dt;
-        if (next >= max) { next = max; item.slider.dir = -1; }
-        else if (next <= min) { next = min; item.slider.dir = 1; }
+        if (next >= max) {
+          if (loop === "bounce") { next = max; item.slider.dir = -1; }
+          else if (loop === "repeat") { next = min; item.slider.dir = 1; }
+          else { next = max; item.slider.playing = false; }
+        } else if (next <= min) {
+          if (loop === "bounce") { next = min; item.slider.dir = 1; }
+          else if (loop === "repeat") { next = max; item.slider.dir = -1; }
+          else { next = min; item.slider.playing = false; }
+        }
         if (item.slider.step >= 1) next = Math.round(next);
         item.expr = `${info.parsed.name} = ${M.formatNumber(next, 3)}`;
         const inputEl = document.querySelector(`[data-input="${item.id}"]`);
@@ -1671,11 +1786,80 @@
     $("bound-ymax").value = Number(vp.yMax.toFixed(4));
   }
 
-  // ── Canvas Pan, Zoom, Touch & Drag Points ────────────────────────────────
+  // ── Silky Smooth Canvas Camera: Inertia Pan, Eased Zoom, Box Zoom ────────
   let panState = null;
   let dragPointState = null;
+  let zoomBoxState = null;
+  let camAnimRaf = null;
+  let interactTimer = null;
+  let inertiaVel = { vx: 0, vy: 0 };
 
-  function zoomAt(sx, sy, factor) {
+  function markInteracting() {
+    renderer.isInteracting = true;
+    if (interactTimer) clearTimeout(interactTimer);
+    interactTimer = setTimeout(() => {
+      renderer.isInteracting = false;
+      requestDraw();
+    }, 110);
+  }
+
+  function animateViewportTo(target, duration = 220) {
+    if (camAnimRaf) cancelAnimationFrame(camAnimRaf);
+    const start = Object.assign({}, renderer.viewport);
+    const t0 = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / duration);
+      const ease = 1 - Math.pow(1 - p, 3); // smooth cubic ease-out
+      renderer.viewport.xMin = start.xMin + (target.xMin - start.xMin) * ease;
+      renderer.viewport.xMax = start.xMax + (target.xMax - start.xMax) * ease;
+      renderer.viewport.yMin = start.yMin + (target.yMin - start.yMin) * ease;
+      renderer.viewport.yMax = start.yMax + (target.yMax - start.yMax) * ease;
+      renderer.isInteracting = p < 1;
+      syncBoundsInputs();
+      requestDraw();
+      if (p < 1) {
+        camAnimRaf = requestAnimationFrame(step);
+      } else {
+        camAnimRaf = null;
+        renderer.isInteracting = false;
+        saveToStorage();
+      }
+    };
+    camAnimRaf = requestAnimationFrame(step);
+  }
+
+  function startInertia() {
+    if (Math.hypot(inertiaVel.vx, inertiaVel.vy) < 0.04) return;
+    if (camAnimRaf) cancelAnimationFrame(camAnimRaf);
+    let last = performance.now();
+    const step = (now) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const friction = Math.pow(0.0018, dt);
+      inertiaVel.vx *= friction;
+      inertiaVel.vy *= friction;
+      const xSpan = renderer.viewport.xMax - renderer.viewport.xMin;
+      const ySpan = renderer.viewport.yMax - renderer.viewport.yMin;
+      const dx = (inertiaVel.vx * dt * 60 / Math.max(1, renderer.width)) * xSpan;
+      const dy = (inertiaVel.vy * dt * 60 / Math.max(1, renderer.height)) * ySpan;
+      renderer.viewport.xMin -= dx; renderer.viewport.xMax -= dx;
+      renderer.viewport.yMin += dy; renderer.viewport.yMax += dy;
+      renderer.isInteracting = true;
+      syncBoundsInputs();
+      requestDraw();
+      if (Math.hypot(inertiaVel.vx, inertiaVel.vy) > 0.15) {
+        camAnimRaf = requestAnimationFrame(step);
+      } else {
+        camAnimRaf = null;
+        renderer.isInteracting = false;
+        requestDraw();
+        saveToStorage();
+      }
+    };
+    camAnimRaf = requestAnimationFrame(step);
+  }
+
+  function zoomAt(sx, sy, factor, smooth = false) {
     const vp = renderer.viewport;
     const mx = renderer.screenToX(sx);
     const my = renderer.screenToY(sy);
@@ -1685,16 +1869,36 @@
     const nyMax = my + (vp.yMax - my) * factor;
     if (nxMax - nxMin < 1e-8 || nxMax - nxMin > 1e10) return;
     if (nyMax - nyMin < 1e-8 || nyMax - nyMin > 1e10) return;
+    if (smooth) {
+      animateViewportTo({ xMin: nxMin, xMax: nxMax, yMin: nyMin, yMax: nyMax });
+      return;
+    }
     vp.xMin = nxMin; vp.xMax = nxMax; vp.yMin = nyMin; vp.yMax = nyMax;
+    markInteracting();
     syncBoundsInputs();
     requestDraw();
     saveToStorage();
   }
 
+  canvas.addEventListener("dblclick", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    zoomAt(e.clientX - rect.left, e.clientY - rect.top, 0.55, true);
+  });
+
   canvas.addEventListener("mousedown", (e) => {
+    if (camAnimRaf) { cancelAnimationFrame(camAnimRaf); camAnimRaf = null; }
+    inertiaVel = { vx: 0, vy: 0 };
     const rect = canvas.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
+
+    // Shift+Drag starts crisp box-zoom!
+    if (e.shiftKey) {
+      zoomBoxState = { x1: sx, y1: sy, x2: sx, y2: sy };
+      renderer.zoomBox = zoomBoxState;
+      canvas.style.cursor = "crosshair";
+      return;
+    }
 
     // Check if clicking a draggable point first!
     for (const dp of renderer.draggablePoints) {
@@ -1718,6 +1922,9 @@
     panState = {
       startX: sx,
       startY: sy,
+      lastX: sx,
+      lastY: sy,
+      lastT: performance.now(),
       vp: Object.assign({}, renderer.viewport),
     };
     canvas.classList.add("dragging");
@@ -1727,6 +1934,14 @@
     const rect = canvas.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
+
+    if (zoomBoxState) {
+      zoomBoxState.x2 = sx;
+      zoomBoxState.y2 = sy;
+      renderer.zoomBox = zoomBoxState;
+      requestDraw();
+      return;
+    }
 
     if (dragPointState) {
       const nx = Number(renderer.screenToX(sx).toFixed(2));
@@ -1768,6 +1983,14 @@
     }
 
     if (panState) {
+      const now = performance.now();
+      const dt = Math.max(8, now - panState.lastT);
+      inertiaVel.vx = ((sx - panState.lastX) / dt) * 16.6;
+      inertiaVel.vy = ((sy - panState.lastY) / dt) * 16.6;
+      panState.lastX = sx;
+      panState.lastY = sy;
+      panState.lastT = now;
+
       const dx = sx - panState.startX;
       const dy = sy - panState.startY;
       const xSpan = panState.vp.xMax - panState.vp.xMin;
@@ -1778,6 +2001,7 @@
       renderer.viewport.xMax = panState.vp.xMax - xShift;
       renderer.viewport.yMin = panState.vp.yMin + yShift;
       renderer.viewport.yMax = panState.vp.yMax + yShift;
+      markInteracting();
       syncBoundsInputs();
       requestDraw();
       return;
@@ -1796,10 +2020,30 @@
   });
 
   window.addEventListener("mouseup", () => {
+    if (zoomBoxState) {
+      const zb = zoomBoxState;
+      zoomBoxState = null;
+      renderer.zoomBox = null;
+      canvas.style.cursor = "";
+      if (Math.abs(zb.x2 - zb.x1) > 16 && Math.abs(zb.y2 - zb.y1) > 16) {
+        const xMin = renderer.screenToX(Math.min(zb.x1, zb.x2));
+        const xMax = renderer.screenToX(Math.max(zb.x1, zb.x2));
+        const yMax = renderer.screenToY(Math.min(zb.y1, zb.y2));
+        const yMin = renderer.screenToY(Math.max(zb.y1, zb.y2));
+        animateViewportTo({ xMin, xMax, yMin, yMax }, 260);
+      } else {
+        requestDraw();
+      }
+    }
     if (panState) {
+      const stale = performance.now() - panState.lastT > 80;
       panState = null;
       canvas.classList.remove("dragging");
-      saveToStorage();
+      if (!stale && Math.hypot(inertiaVel.vx, inertiaVel.vy) > 1.2) {
+        startInertia();
+      } else {
+        saveToStorage();
+      }
     }
     if (dragPointState) {
       dragPointState = null;
@@ -2010,20 +2254,20 @@
     saveToStorage();
   };
 
-  $("btn-zoom-in").onclick = () => zoomAt(renderer.width / 2, renderer.height / 2, 0.72);
-  $("btn-zoom-out").onclick = () => zoomAt(renderer.width / 2, renderer.height / 2, 1.38);
+  $("btn-zoom-in").onclick = () => zoomAt(renderer.width / 2, renderer.height / 2, 0.72, true);
+  $("btn-zoom-out").onclick = () => zoomAt(renderer.width / 2, renderer.height / 2, 1.38, true);
   $("btn-home").onclick = () => {
-    renderer.viewport = { xMin: -10, xMax: 10, yMin: -7, yMax: 7 };
-    renderer.makeSquare();
-    syncBoundsInputs();
-    requestDraw();
-    saveToStorage();
+    const target = { xMin: -10, xMax: 10, yMin: -7, yMax: 7 };
+    const desiredYSpan = (target.xMax - target.xMin) * (renderer.height / Math.max(1, renderer.width));
+    target.yMin = -desiredYSpan / 2;
+    target.yMax = desiredYSpan / 2;
+    animateViewportTo(target, 280);
   };
   $("btn-square").onclick = () => {
-    renderer.makeSquare();
-    syncBoundsInputs();
-    requestDraw();
-    saveToStorage();
+    const vp = renderer.viewport;
+    const cy = (vp.yMin + vp.yMax) / 2;
+    const desiredYSpan = (vp.xMax - vp.xMin) * (renderer.height / Math.max(1, renderer.width));
+    animateViewportTo({ xMin: vp.xMin, xMax: vp.xMax, yMin: cy - desiredYSpan / 2, yMax: cy + desiredYSpan / 2 }, 220);
   };
 
   // Sidebar collapse & resize

@@ -375,9 +375,51 @@ html, body {
 .expr-meta {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+.expr-pretty {
+  font-family: "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif;
+  font-size: 13.5px;
+  color: var(--accent);
+  padding: 0 2px;
+  letter-spacing: 0.01em;
+  opacity: 0.92;
+  min-height: 0;
+}
+
+.expr-pretty:empty {
+  display: none;
+}
+
+.slider-opt {
+  padding: 2px 5px;
+  font-size: 10.5px;
+  min-width: 26px;
+  height: 22px;
+}
+
+.expression-list::-webkit-scrollbar {
+  width: 7px;
+}
+
+.expression-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.expression-list::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 99px;
+}
+
+.expr-row {
+  transition: background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.expr-row.focused {
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .expr-result {
