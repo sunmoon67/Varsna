@@ -18,7 +18,9 @@
 ---
 
 <p align="center">
-  <img src="bg.svg" alt="Varsna digitized Kandinsky geometric background" width="100%" />
+  <img src="bg.jpg" alt="Custom digitized geometric artwork created for Varsna" width="100%" />
+  <br />
+  <sub><em>Original digitized Kandinsky-inspired artwork created by the author.</em></sub>
 </p>
 
 ## Why Varsna?
@@ -139,7 +141,7 @@ See [DEPLOY.md](DEPLOY.md) for full details.
 | `math_engine.js` | Zero-dependency, `eval`-free parser, calculus, stats, inference, matrices, geometry & 9-model regression solver |
 | `graph_renderer.js` | High-DPI Canvas 2D renderer with inertia pan, Marching Squares, shaded integrals, charts & crosshairs |
 | `teacher_server.py`, `teacher.html` | Zero-dependency Python server & live Teacher Monitor Dashboard |
-| `sw.js`, `manifest.json`, `logo.jpg`, `bg.svg` | Offline PWA support, custom mascot logo & crisp digitized vector background |
+| `sw.js`, `manifest.json`, `logo.jpg`, `bg.jpg` | Offline PWA support, custom mascot logo & original digitized artwork background |
 
 ---
 
