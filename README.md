@@ -6,15 +6,16 @@ Includes **all 9 regression models**, **subscripts & tilde `~` solving**, **stat
 
 ---
 
-## Live URLs
+## Live Website
 
-Once hosted (e.g. on [Render.com](https://render.com)):
-- **Single Homepage (Student / Teacher / Practice):** `https://<your-url>/`
-- **Direct Calculator:** `https://<your-url>/student`
-- **Direct Teacher Dashboard:** `https://<your-url>/teacher`
-- **Health Check:** `https://<your-url>/health`
+Open one universal link on any device (Chromebook, Windows, Mac, iPad, or phone):
 
-> **Works offline!** After visiting the calculator once in a browser, the built-in Service Worker (`sw.js`) caches the app so it keeps graphing with **zero internet**. You can also double-click `index.html` locally.
+- **Main Homepage (Student / Teacher / Practice):** **https://offlinegraph-teacher.onrender.com**
+- **Direct Calculator:** https://offlinegraph-teacher.onrender.com/student
+- **Direct Teacher Dashboard:** https://offlinegraph-teacher.onrender.com/teacher
+- **Health Check:** https://offlinegraph-teacher.onrender.com/health
+
+> **Works offline!** After visiting the calculator once in a browser, the built-in Service Worker (`sw.js`) caches the app so it keeps graphing with **zero internet**. You can also double-click `index.html` locally. *(After an update, press `⌘ + Shift + R` or `Ctrl + Shift + R` if your browser shows an older cached page.)*
 
 ---
 
