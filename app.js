@@ -2070,7 +2070,7 @@
 
   // ── Desmos-Style Smart Autocomplete Popup (Graphing Calculator only) ────
   const AUTOCOMPLETE_ENTRIES = [
-    { key: "int", insert: "∫(", desc: "Integral ∫(expr, x, a, b)" },
+    { key: "int", insert: "∫(0, pi, sin(x) dx)", desc: "Integral ∫(a, b, f(x) dx)" },
     { key: "sum", insert: "∑(k=1, 10, ", desc: "Summation ∑" },
     { key: "prod", insert: "∏(k=1, 5, ", desc: "Product ∏" },
     { key: "deriv", insert: "d/dx(", desc: "Derivative d/dx" },
@@ -2239,6 +2239,34 @@
     renderAutocompleteList();
     el.classList.remove("hidden");
     acVisible = true;
+  }
+
+  // Clicking blank space below the last expression creates & focuses a new line (Desmos behavior)
+  exprListEl.addEventListener("click", (e) => {
+    if (e.target !== exprListEl) return;
+    const last = items[items.length - 1];
+    if (last && last.type === "expr" && !last.expr.trim()) {
+      focusExprInput(last.id);
+      return;
+    }
+    pushUndo();
+    const created = makeItem({ type: "expr", expr: "" });
+    items.push(created);
+    recomputeAll();
+    renderExpressionList();
+    focusExprInput(created.id);
+    saveToStorage();
+  });
+
+  // Prevent clicking brand logo from leaving during Test Lockdown Mode
+  const brandHomeLink = $("brand-home-link");
+  if (brandHomeLink) {
+    brandHomeLink.addEventListener("click", (e) => {
+      if (lockdown.active) {
+        e.preventDefault();
+        window.__varsnaPromptUnlock();
+      }
+    });
   }
 
   // ── Keypad (Exact Desmos Layout + Alphabetical ABC Layer) ──────────────
