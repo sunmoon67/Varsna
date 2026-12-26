@@ -192,22 +192,30 @@
         $("t-err").textContent = "Unlock Code must be at least 4 characters (or leave blank).";
         return;
       }
-      const restrictions = {
-        regression: $("t-reg").checked,
-        calculus: $("t-calc").checked,
-        dist: $("t-dist").checked,
-      };
-      const exam = window.OfflineExam.generateExamCode({ unlockCode: customUnlock, restrictions });
-      localStorage.setItem(TEACHER_KEY, JSON.stringify({
-        mode: "offline",
-        examCode: exam.examCode,
-        unlockCode: exam.unlockCode,
-        restrictions: exam.restrictions,
-        joinCode: "",
-        teacherToken: "",
-        createdAt: Date.now(),
-      }));
-      location.href = "/teacher";
+      if (!window.OfflineExam || typeof window.OfflineExam.generateExamCode !== "function") {
+        $("t-err").textContent = "Offline module not loaded yet — refresh once online (⌘+Shift+R) and try again.";
+        return;
+      }
+      try {
+        const restrictions = {
+          regression: $("t-reg").checked,
+          calculus: $("t-calc").checked,
+          dist: $("t-dist").checked,
+        };
+        const exam = window.OfflineExam.generateExamCode({ unlockCode: customUnlock, restrictions });
+        localStorage.setItem(TEACHER_KEY, JSON.stringify({
+          mode: "offline",
+          examCode: exam.examCode,
+          unlockCode: exam.unlockCode,
+          restrictions: exam.restrictions,
+          joinCode: "",
+          teacherToken: "",
+          createdAt: Date.now(),
+        }));
+        location.href = "/teacher";
+      } catch (err) {
+        $("t-err").textContent = "Could not create offline exam: " + (err && err.message ? err.message : "unknown error");
+      }
     }
 
     $("btn-student-join").onclick = async () => {

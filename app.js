@@ -2230,12 +2230,12 @@
     acVisible = true;
   }
 
-  // ── Keypad ───────────────────────────────────────────────────────────────
+  // ── Keypad (Exact Desmos Layout + Alphabetical ABC Layer) ──────────────
   const DESMOS_LEFT_KEYS = [
     { label: "x", ins: "x" }, { label: "y", ins: "y" }, { label: "a²", ins: "^2" }, { label: "aᵇ", ins: "^" },
-    { label: "(", ins: "(" }, { label: ")", ins: ")" }, { label: "<", ins: "<" }, { label: ">", ins: ">" },
+    { label: "(", ins: "(" }, { label: ")", ins: ")" }, { label: "<", ins: "<" }, { label: ">" , ins: ">" },
     { label: "|a|", ins: "|", pair: "|" }, { label: ",", ins: ", " }, { label: "≤", ins: "≤" }, { label: "≥", ins: "≥" },
-    { label: "aₓ", ins: "_" }, { label: "~", ins: " ~ " }, { label: "√", ins: "sqrt(" }, { label: "π", ins: "π" },
+    { label: "A B C", action: "toggle_abc", cls: "kp-abc-toggle" }, { label: "aₓ", ins: "_" }, { label: "√", ins: "sqrt(" }, { label: "π", ins: "π" },
   ];
   const DESMOS_MID_KEYS = [
     { label: "7", ins: "7", cls: "kp-num" }, { label: "8", ins: "8", cls: "kp-num" }, { label: "9", ins: "9", cls: "kp-num" }, { label: "÷", ins: "/" },
@@ -2243,24 +2243,44 @@
     { label: "1", ins: "1", cls: "kp-num" }, { label: "2", ins: "2", cls: "kp-num" }, { label: "3", ins: "3", cls: "kp-num" }, { label: "−", ins: "-" },
     { label: "0", ins: "0", cls: "kp-num" }, { label: ".", ins: "." }, { label: "=", ins: "=" }, { label: "+", ins: "+" },
   ];
+  // Desmos's ABC keyboard is alphabetical (a–z) with ~, subscript, brackets, and 123 return.
+  const DESMOS_ABC_ROWS = [
+    ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"],
+    ["k", "l", "m", "n", "o", "p", "q", "r", "s", "t"],
+    ["u", "v", "w", "x", "y", "z", "~", "_", "[", "]"],
+    [
+      { label: "123", action: "toggle_abc", cls: "abc-util" },
+      { label: "θ", ins: "θ" },
+      { label: "′", ins: "'" },
+      { label: "!", ins: "!" },
+      { label: "{", ins: "{" },
+      { label: "}", ins: "}" },
+      { label: ":", ins: ":" },
+      { label: "←", action: "left", cls: "abc-util" },
+      { label: "⌫", action: "backspace", cls: "abc-util" },
+      { label: "↵", action: "enter", cls: "dkp-enter abc-util" },
+    ],
+  ];
   const FUNCTIONS_MENU_CATS = [
     { title: "TRIG FUNCTIONS", items: ["sin(", "cos(", "tan(", "csc(", "sec(", "cot("] },
     { title: "INVERSE TRIG FUNCTIONS", items: ["asin(", "acos(", "atan(", "acsc(", "asec(", "acot("] },
-    { title: "HYPERBOLIC TRIG", items: ["sinh(", "cosh(", "tanh(", "csch(", "sech(", "coth(", "asinh(", "acosh(", "atanh("] },
-    { title: "STATISTICS", items: ["mean(", "median(", "stdev(", "stdevp(", "var(", "iqr(", "mad(", "quantile(", "corr(", "cov(", "total(", "length("] },
-    { title: "LIST OPERATIONS", items: ["min(", "max(", "sort(", "unique(", "reverse(", "cumsum(", "join("] },
+    { title: "STATISTICS", items: ["mean(", "median(", "min(", "max(", "quartile(", "quantile(", "stdev(", "stdevp(", "var(", "mad(", "total(", "length(", "cov(", "corr("] },
+    { title: "LIST OPERATIONS", items: ["join(", "sort(", "unique(", "reverse(", "cumsum(", "length(", "total("] },
     { title: "VISUALIZATIONS", items: ["histogram(", "dotplot(", "boxplot("] },
     { title: "PROBABILITY DISTRIBUTIONS", items: ["normaldist(0, 1, -1, 1)", "tdist(10, -2, 2)", "chi2dist(4, 0, 9.49)", "uniformdist(0, 10, 2, 6)", "binomialdist(10, 0.5, 4, 7)", "poissondist(4, 2, 6)", "expdist(1, 0, 2)", "normalcdf(", "invnorm(", "invt("] },
-    { title: "INFERENCE", items: ["ztest(", "ttest(", "zinterval(", "tinterval(", "propztest(", "propzinterval(", "chi2gof("] },
+    { title: "CALCULUS", items: ["int(sin(x), x, 0, pi)", "d/dx(", "f'(x)", "sum(k=1, 10, ", "prod(k=1, 5, "] },
+    { title: "HYPERBOLIC TRIG", items: ["sinh(", "cosh(", "tanh(", "csch(", "sech(", "coth(", "asinh(", "acosh(", "atanh("] },
+    { title: "NUMBER THEORY", items: ["gcd(", "lcm(", "mod(", "nCr(", "nPr(", "floor(", "ceil(", "round(", "sign(", "abs(", "isprime(", "factors(", "primefactors("] },
+    { title: "GEOMETRY", items: ["distance(", "midpoint(", "polygon(", "segment(", "circle(", "vector(", "slope(", "angle("] },
+    { title: "LOGARITHMS & MISC", items: ["ln(", "log(", "log2(", "exp(", "sqrt(", "cbrt(", "erf("] },
     { title: "MATRICES", items: ["[[1,2],[3,4]]", "identity(3)", "det(", "inv(", "transpose(", "rref(", "trace(", "dot(", "cross("] },
-    { title: "NUMBER THEORY", items: ["gcd(", "lcm(", "mod(", "nCr(", "nPr(", "isprime(", "factors(", "primefactors(", "floor(", "ceil(", "round("] },
-    { title: "GEOMETRY", items: ["distance(", "midpoint(", "slope(", "angle(", "polygon(", "segment(", "circle(", "vector("] },
-    { title: "CALCULUS", items: ["deriv(", "f'(x)", "int(sin(x), 0, pi)", "sum(k=1, 10, ", "prod(k=1, 5, ", "ln(", "log(", "exp("] },
+    { title: "INFERENCE", items: ["ztest(", "ttest(", "zinterval(", "tinterval(", "propztest(", "propzinterval(", "chi2gof("] },
   ];
 
   function renderKeypad() {
     const leftEl = $("dkp-left");
     const midEl = $("dkp-mid");
+    const abcEl = $("dkp-abc");
     const funcsPop = $("functions-popover");
     if (!leftEl || !midEl || !funcsPop) return;
 
@@ -2280,6 +2300,24 @@
     };
     buildKeys(leftEl, DESMOS_LEFT_KEYS);
     buildKeys(midEl, DESMOS_MID_KEYS);
+
+    if (abcEl) {
+      abcEl.innerHTML = "";
+      for (const row of DESMOS_ABC_ROWS) {
+        const rowEl = document.createElement("div");
+        rowEl.className = "dkp-abc-row";
+        for (const entry of row) {
+          const k = typeof entry === "string" ? { label: entry, ins: entry } : entry;
+          const btn = document.createElement("button");
+          btn.className = "kp-key" + (k.cls ? ` ${k.cls}` : "");
+          btn.textContent = k.label;
+          btn.onmousedown = (e) => e.preventDefault();
+          btn.onclick = () => handleKeypadPress(k);
+          rowEl.appendChild(btn);
+        }
+        abcEl.appendChild(rowEl);
+      }
+    }
 
     for (const cat of FUNCTIONS_MENU_CATS) {
       const sec = document.createElement("div");
@@ -2306,6 +2344,17 @@
   }
 
   function handleKeypadPress(k) {
+    if (k.action === "toggle_abc") {
+      const inner = document.querySelector(".dkp-inner");
+      const abcEl = $("dkp-abc");
+      if (inner && abcEl) {
+        const showingAbc = !abcEl.classList.contains("hidden");
+        abcEl.classList.toggle("hidden", showingAbc);
+        inner.classList.toggle("hidden", !showingAbc);
+        $("functions-popover").classList.add("hidden");
+      }
+      return;
+    }
     if (!focusedItemId) {
       const first = items.find((x) => x.type === "expr");
       if (first) focusExprInput(first.id);
@@ -2316,6 +2365,12 @@
     const start = input.selectionStart ?? input.value.length;
     const end = input.selectionEnd ?? input.value.length;
 
+    if (k.action === "left") {
+      const p = Math.max(0, start - 1);
+      input.focus();
+      input.setSelectionRange(p, p);
+      return;
+    }
     if (k.action === "backspace") {
       if (start !== end) {
         input.value = input.value.slice(0, start) + input.value.slice(end);

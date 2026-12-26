@@ -6,7 +6,7 @@
 (function (global) {
   "use strict";
 
-  const ITERATIONS = 2000;
+  const ITERATIONS = 500;
   const CHANNEL_NAME = "varsna_offline_room_v1";
   const SALT_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // unambiguous chars
 

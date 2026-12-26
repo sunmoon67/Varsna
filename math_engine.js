@@ -759,8 +759,12 @@
          .replace(/…/g, "...")
          .replace(/°/g, "*(pi/180)");
 
-    // Convert subscripts into digits so x₁ or x_1 -> x1 seamlessly.
+    // Convert subscripts into digits so x₁ or x_1 -> x1 seamlessly (preserve int_0^2 bounds!).
     s = s.replace(/[₀₁₂₃₄₅₆₇₈₉]+/g, (m) => m.split("").map((ch) => SUBSCRIPT_MAP[ch]).join(""));
+    s = s.replace(
+      /\bint\s*_\s*(?:\{([^}]*)\}|([^\s^]+))\s*\^\s*(?:\{([^}]*)\}|([^\s(]+))\s+(.+?)(?:\s+|\*)?d\s*(theta|[a-zA-Z])\b/g,
+      (_, a1, a2, b1, b2, body, v) => `int(${body.trim()}, ${v}, ${(a1 || a2).trim()}, ${(b1 || b2).trim()})`
+    );
     s = s.replace(/([a-zA-Z])_(\d+)/g, "$1$2");
 
     // Inverse trig/hyperbolic superscripts: sin⁻¹ -> asin, cos^-1 -> acos, etc.
@@ -778,7 +782,131 @@
          .replace(/\\le/g, "<=")
          .replace(/\\ge/g, ">=");
 
+    s = rewriteCalculusSyntax(s);
+
     return s.trim();
+  }
+
+  // Split top-level comma-separated arguments inside (...) respecting nested (), [], {}.
+  function splitTopLevelCommas(inner) {
+    const parts = [];
+    let depth = 0, start = 0;
+    for (let i = 0; i < inner.length; i++) {
+      const c = inner[i];
+      if (c === "(" || c === "[" || c === "{") depth++;
+      else if (c === ")" || c === "]" || c === "}") depth = Math.max(0, depth - 1);
+      else if (c === "," && depth === 0) {
+        parts.push(inner.slice(start, i).trim());
+        start = i + 1;
+      }
+    }
+    parts.push(inner.slice(start).trim());
+    return parts;
+  }
+
+  function findMatchingParen(s, openIdx) {
+    let depth = 0;
+    for (let i = openIdx; i < s.length; i++) {
+      if (s[i] === "(") depth++;
+      else if (s[i] === ")") {
+        depth--;
+        if (depth === 0) return i;
+      }
+    }
+    return -1;
+  }
+
+  function stripTrailingDifferential(expr) {
+    const m = /^(.*?)(?:\s+|\*)?d\s*(theta|[a-zA-Z])$/.exec(String(expr || "").trim());
+    if (m && m[1].trim()) {
+      return { expr: m[1].trim(), v: m[2] };
+    }
+    return null;
+  }
+
+  // Rewrite Desmos-style calculus notation into canonical int(expr, var, a, b) / deriv(expr, var).
+  function rewriteCalculusSyntax(s) {
+    // 1. Leibniz derivative: d/dx(expr) -> deriv(expr, x)
+    let out = "";
+    let i = 0;
+    while (i < s.length) {
+      const dMatch = /^d\s*\/\s*d\s*(theta|[a-zA-Z])\s*\(/.exec(s.slice(i));
+      if (dMatch && (i === 0 || !/[a-zA-Z0-9_]/.test(s[i - 1]))) {
+        const openIdx = i + dMatch[0].length - 1;
+        const closeIdx = findMatchingParen(s, openIdx);
+        if (closeIdx !== -1) {
+          const inner = rewriteCalculusSyntax(s.slice(openIdx + 1, closeIdx));
+          out += `deriv(${inner}, ${dMatch[1]})`;
+          i = closeIdx + 1;
+          continue;
+        }
+      }
+      out += s[i++];
+    }
+    s = out;
+
+    // 2. Subscript/superscript definite integral: int_{a}^{b} expr dx  or  int_0^pi sin(x) dx
+    s = s.replace(
+      /\bint\s*_\s*(?:\{([^}]*)\}|([^\s^]+))\s*\^\s*(?:\{([^}]*)\}|([^\s(]+))\s+(.+?)(?:\s+|\*)?d\s*(theta|[a-zA-Z])\b/g,
+      (_, a1, a2, b1, b2, body, v) => `int(${body.trim()}, ${v}, ${(a1 || a2).trim()}, ${(b1 || b2).trim()})`
+    );
+
+    // 3. Parenthesized int(...) with dx/dt/du/dy/dtheta inside OR trailing after ')'
+    let res = "";
+    i = 0;
+    while (i < s.length) {
+      const iMatch = /^int\s*\(/.exec(s.slice(i));
+      if (iMatch && (i === 0 || !/[a-zA-Z0-9_]/.test(s[i - 1]))) {
+        const openIdx = i + iMatch[0].length - 1;
+        const closeIdx = findMatchingParen(s, openIdx);
+        if (closeIdx !== -1) {
+          const rawInner = s.slice(openIdx + 1, closeIdx);
+          const args = splitTopLevelCommas(rawInner);
+          let trailingDiff = null;
+          let afterIdx = closeIdx + 1;
+          const afterMatch = /^\s*\*?\s*d\s*(theta|[a-zA-Z])\b/.exec(s.slice(afterIdx));
+          if (afterMatch) {
+            trailingDiff = afterMatch[1];
+            afterIdx += afterMatch[0].length;
+          }
+
+          if (args.length === 3) {
+            const firstDiff = stripTrailingDifferential(args[0]);
+            const thirdDiff = stripTrailingDifferential(args[2]);
+            if (firstDiff) {
+              // int(expr dx, a, b)
+              res += `int(${firstDiff.expr}, ${firstDiff.v}, ${args[1]}, ${args[2]})`;
+              i = afterIdx;
+              continue;
+            }
+            if (thirdDiff) {
+              // Desmos order: int(a, b, expr dx)
+              res += `int(${thirdDiff.expr}, ${thirdDiff.v}, ${args[0]}, ${args[1]})`;
+              i = afterIdx;
+              continue;
+            }
+            if (trailingDiff) {
+              // int(expr, a, b) dx
+              res += `int(${args[0]}, ${trailingDiff}, ${args[1]}, ${args[2]})`;
+              i = afterIdx;
+              continue;
+            }
+          } else if (args.length === 4) {
+            const firstDiff = stripTrailingDifferential(args[0]);
+            if (firstDiff) {
+              res += `int(${firstDiff.expr}, ${args[1]}, ${args[2]}, ${args[3]})`;
+              i = afterIdx;
+              continue;
+            }
+          }
+          res += s.slice(i, closeIdx + 1);
+          i = closeIdx + 1;
+          continue;
+        }
+      }
+      res += s[i++];
+    }
+    return res;
   }
 
   // ── Lexer with Smart Identifier Splitting & Implicit Multiplication ────────
@@ -1345,11 +1473,22 @@
             const inner = collectIdents(node.args[2], new Set());
             inner.delete(boundVar);
             inner.forEach((v) => out.add(v));
+          } else if (node.name === "deriv" && node.args.length === 2 && node.args[1].type === "ident") {
+            const boundVar = node.args[1].name;
+            const inner = collectIdents(node.args[0], new Set());
+            inner.delete(boundVar);
+            inner.forEach((v) => out.add(v));
           } else if (node.name === "deriv" && node.args.length >= 3 && node.args[1].type === "ident") {
             const boundVar = node.args[1].name;
             const inner = collectIdents(node.args[0], new Set());
             inner.delete(boundVar);
             inner.forEach((v) => out.add(v));
+            collectIdents(node.args[2], out);
+          } else if (node.name === "int" && node.args.length === 3) {
+            const inner = collectIdents(node.args[0], new Set());
+            inner.delete("x");
+            inner.forEach((v) => out.add(v));
+            collectIdents(node.args[1], out);
             collectIdents(node.args[2], out);
           } else if (node.name === "int" && node.args.length >= 4 && node.args[1].type === "ident") {
             const boundVar = node.args[1].name;
@@ -2033,6 +2172,9 @@
       }
       if (ast.name === "polygon" || ast.name === "segment" || ast.name === "circle" || ast.name === "vector") {
         return { kind: "geometry", ast, restrictionAst, raw };
+      }
+      if (ast.name === "deriv" && ast.args.length === 2 && ast.args[1].type === "ident" && ast.args[1].name === "x") {
+        return { kind: "explicit_y", ast, restrictionAst, raw };
       }
       if (ast.name === "int" && (ast.args.length === 3 || ast.args.length >= 4)) {
         const is4 = ast.args.length >= 4 && ast.args[1].type === "ident";

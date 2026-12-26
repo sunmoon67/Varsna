@@ -334,21 +334,29 @@
         $("setup-err").textContent = "Unlock Code must be at least 4 characters (or leave blank).";
         return;
       }
+      if (!window.OfflineExam || typeof window.OfflineExam.generateExamCode !== "function") {
+        $("setup-err").textContent = "Offline module not loaded yet — refresh once online (⌘+Shift+R) and try again.";
+        return;
+      }
       $("setup-err").textContent = "";
-      const r = {
-        regression: $("r-reg").checked,
-        calculus: $("r-calc").checked,
-        dist: $("r-dist").checked,
-      };
-      const exam = window.OfflineExam.generateExamCode({ unlockCode: customUnlock, restrictions: r });
-      mode = "offline";
-      joinCode = "";
-      teacherToken = "";
-      examCode = exam.examCode;
-      unlockCode = exam.unlockCode;
-      restrictions = exam.restrictions;
-      saveSession();
-      showActiveSession();
+      try {
+        const r = {
+          regression: $("r-reg").checked,
+          calculus: $("r-calc").checked,
+          dist: $("r-dist").checked,
+        };
+        const exam = window.OfflineExam.generateExamCode({ unlockCode: customUnlock, restrictions: r });
+        mode = "offline";
+        joinCode = "";
+        teacherToken = "";
+        examCode = exam.examCode;
+        unlockCode = exam.unlockCode;
+        restrictions = exam.restrictions;
+        saveSession();
+        showActiveSession();
+      } catch (err) {
+        $("setup-err").textContent = "Could not create offline exam: " + (err && err.message ? err.message : "unknown error");
+      }
     }
 
     $("btn-create-offline").onclick = startOfflineSession;

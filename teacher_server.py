@@ -73,7 +73,7 @@ def _gen_unlock_code() -> str:
 def _compute_offline_tag(flags_char: str, salt: str, unlock_code: str, length: int = 16) -> str:
     """Matches OfflineExam.computeTag in offline_exam.js so students can unlock offline if Wi-Fi drops."""
     h = f"VARSNA-EXAM-V1|{flags_char.upper()}|{salt.upper()}|{str(unlock_code or '').strip().upper()}"
-    for _ in range(2000):
+    for _ in range(500):
         h = hashlib.sha256(h.encode("utf-8")).hexdigest()
     return h[:length].upper()
 
