@@ -662,6 +662,246 @@ html, body {
   font-family: "Cambria Math", Georgia, serif;
 }
 
+/* Inline same-line Desmos answer pill (= [0]) */
+.expr-inline-result {
+  margin-left: auto;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-end;
+  padding-left: 8px;
+  font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
+  font-size: 15px;
+  color: var(--text-muted);
+  user-select: text;
+}
+
+.expr-inline-result:empty {
+  display: none;
+}
+
+.expr-inline-result .ans-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  min-width: 24px;
+  text-align: center;
+}
+
+/* ── Varsna MathEditor (MathQuill-style visual equation editing) ────────── */
+.mq-field {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 4px 2px;
+  outline: none;
+  cursor: text;
+  font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, serif;
+  font-size: 19px;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.mq-placeholder {
+  color: var(--text-muted);
+  opacity: 0.55;
+  font-style: italic;
+  font-size: 13.5px;
+  pointer-events: none;
+}
+
+.mq-root {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 24px;
+}
+
+.mq-slot {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  min-height: 1em;
+}
+
+.mq-slot.mq-empty {
+  min-width: 11px;
+  min-height: 1.05em;
+  border: 1px dashed var(--border-strong);
+  border-radius: 2px;
+  background: var(--surface-alt);
+  margin: 0 1px;
+}
+
+.mq-slot.mq-active-slot:empty {
+  min-width: 6px;
+}
+
+.mq-ch {
+  display: inline-block;
+  white-space: pre;
+  line-height: 1.1;
+}
+
+.mq-ch.mq-var {
+  font-style: italic;
+}
+
+.mq-ch.mq-op {
+  padding: 0 2px;
+}
+
+.mq-caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 1.1em;
+  background: var(--text);
+  margin: 0 -0.75px;
+  vertical-align: middle;
+  animation: mq-blink 1s step-end infinite;
+  pointer-events: none;
+}
+
+@keyframes mq-blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+
+.mq-sup {
+  display: inline-flex;
+  align-items: flex-end;
+  vertical-align: super;
+  font-size: 0.66em;
+  line-height: 1;
+  transform: translateY(-0.55em);
+  margin-right: 1px;
+}
+
+.mq-sub {
+  display: inline-flex;
+  align-items: flex-start;
+  vertical-align: sub;
+  font-size: 0.66em;
+  line-height: 1;
+  transform: translateY(0.32em);
+  margin-right: 1px;
+}
+
+.mq-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 3px;
+  font-size: 0.8em;
+  line-height: 1.1;
+}
+
+.mq-frac-bar {
+  width: 100%;
+  min-width: 16px;
+  height: 1.3px;
+  background: currentColor;
+  margin: 2px 0;
+}
+
+.mq-num, .mq-den {
+  padding: 0 3px;
+  min-height: 1em;
+}
+
+.mq-sqrt {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: middle;
+  margin: 0 1px;
+}
+
+.mq-rad {
+  font-size: 1.12em;
+  line-height: 1.05;
+  margin-right: 1px;
+  user-select: none;
+}
+
+.mq-sqrt-body {
+  border-top: 1.4px solid currentColor;
+  padding: 1px 4px 0 2px;
+  min-width: 12px;
+}
+
+.mq-int {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: 2px;
+  margin: 2px 2px;
+}
+
+.mq-int-glyph {
+  font-size: 2.05em;
+  font-weight: 300;
+  line-height: 0.9;
+  user-select: none;
+}
+
+.mq-int-bounds {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  font-size: 0.68em;
+  line-height: 1;
+  margin-right: 3px;
+}
+
+.mq-bound.mq-empty {
+  min-width: 12px;
+  min-height: 13px;
+}
+
+.mq-int-body {
+  padding: 0 3px;
+  min-height: 1.1em;
+}
+
+.mq-int-diff {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 3px;
+}
+
+.mq-int-var, .mq-deriv-var {
+  font-style: italic;
+  min-width: 10px;
+}
+
+.mq-deriv {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: 1px;
+}
+
+.mq-d-frac {
+  font-size: 0.72em;
+  margin-right: 2px;
+}
+
+.mq-d-den {
+  display: inline-flex;
+  align-items: center;
+}
+
 .expr-tag {
   font-size: 10.5px;
   color: var(--text-muted);

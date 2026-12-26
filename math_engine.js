@@ -1907,11 +1907,11 @@
             return numericDeriv(f, xVal, 1);
           }
           if (node.args.length === 2) {
-            // deriv(expr, at) wrt x OR deriv(expr, var) at current var value
+            // deriv(expr, var) wrt named variable (x, t, u, y, theta) OR deriv(expr, at) wrt x
             const at = evalNode(node.args[1], env, ctx, depth + 1);
-            if (node.args[1].type === "ident" && !Number.isFinite(at)) {
+            if (node.args[1].type === "ident" && !Object.prototype.hasOwnProperty.call(CONSTANTS, node.args[1].name)) {
               const vName = node.args[1].name;
-              const cur = env[vName];
+              const cur = Number.isFinite(at) ? at : env[vName];
               const f = (v) => evalNode(node.args[0], Object.assign({}, env, { [vName]: v }), ctx, depth + 1);
               return numericDeriv(f, cur, 1);
             }

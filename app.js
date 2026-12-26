@@ -191,6 +191,7 @@
   let theme = "light";
   let focusedItemId = null;
   let focusedSubInputEl = null;
+  const editorsById = new Map();
   let activeStyleItemId = null;
   let tableCounter = 1;
   let activeKeypadTab = "main";
@@ -818,6 +819,7 @@
       showResiduals: Boolean(spec.showResiduals),
       tMin: spec.tMin ?? 0,
       tMax: spec.tMax ?? Math.PI * 2,
+      mathTree: spec.mathTree ? JSON.parse(JSON.stringify(spec.mathTree)) : null,
       integral: spec.integral ? Object.assign({ lo: "", hi: "", body: "", v: "x" }, spec.integral) : null,
       slider: spec.slider ? Object.assign({ min: -10, max: 10, step: 0.1, playing: false, dir: 1 }, spec.slider) : null,
       folderId: spec.folderId || null,
@@ -976,6 +978,16 @@
             }
           }
         } else if (parsed.kind === "value") {
+          // If deriv(expr, t) has undefined t, prompt slider for t (just like Desmos!)
+          if (parsed.ast && parsed.ast.type === "call" && parsed.ast.name === "deriv" &&
+              parsed.ast.args.length === 2 && parsed.ast.args[1].type === "ident") {
+            const vName = parsed.ast.args[1].name;
+            if (!Object.prototype.hasOwnProperty.call(vars, vName) && !Object.prototype.hasOwnProperty.call(M.CONSTANTS, vName)) {
+              info.missingSliders.push(vName);
+              byId[item.id] = info;
+              continue;
+            }
+          }
           info.result = M.evalNode(parsed.ast, {}, evalCtx);
         } else if (parsed.kind === "integral_area") {
           if (lockdown.active && lockdown.restrictions.calculus) {
@@ -1143,10 +1155,24 @@
 
   function updateRowMeta(item) {
     const metaEl = document.querySelector(`[data-meta="${item.id}"]`);
+    const inlineEl = document.querySelector(`[data-inline-res="${item.id}"]`);
+    if (inlineEl) inlineEl.innerHTML = "";
     if (!metaEl) return;
     metaEl.innerHTML = "";
     const info = evalCache.byId[item.id];
     if (!info || info.kind === "empty") return;
+
+    const setInlineAnswer = (txt) => {
+      if (inlineEl) {
+        inlineEl.innerHTML = `<span>=</span><span class="ans-pill"></span>`;
+        inlineEl.querySelector(".ans-pill").textContent = txt;
+      } else {
+        const res = document.createElement("span");
+        res.className = "expr-result";
+        res.textContent = `= ${txt}`;
+        metaEl.appendChild(res);
+      }
+    };
 
     if (info.error) {
       const err = document.createElement("span");
@@ -1175,21 +1201,12 @@
         box.innerHTML = `<div><strong>${info.result.label}</strong></div><div>${body}</div>`;
         metaEl.appendChild(box);
       } else if (info.result && info.result.__point) {
-        const res = document.createElement("span");
-        res.className = "expr-result";
-        res.textContent = `= (${M.formatNumber(info.result.x, 4)}, ${M.formatNumber(info.result.y, 4)})`;
-        metaEl.appendChild(res);
+        setInlineAnswer(`(${M.formatNumber(info.result.x, 4)}, ${M.formatNumber(info.result.y, 4)})`);
       } else {
-        const res = document.createElement("span");
-        res.className = "expr-result";
-        res.textContent = `= ${formatResultValue(info.result)}`;
-        metaEl.appendChild(res);
+        setInlineAnswer(formatResultValue(info.result));
       }
     } else if (info.kind === "integral_area" && info.result !== null) {
-      const res = document.createElement("span");
-      res.className = "expr-result";
-      res.textContent = `= ${M.formatNumber(info.result, 6)}`;
-      metaEl.appendChild(res);
+      setInlineAnswer(M.formatNumber(info.result, 6));
     } else if (
       (info.kind === "normaldist" || info.kind === "tdist" || info.kind === "binomialdist" ||
        info.kind === "poissondist" || info.kind === "uniformdist" || info.kind === "expdist" || info.kind === "chi2dist") &&
@@ -1200,10 +1217,7 @@
       res.textContent = `P = ${M.formatNumber(info.result, 5)} (${(info.result * 100).toFixed(2)}%)`;
       metaEl.appendChild(res);
     } else if (info.kind === "var_assign" && info.result !== null) {
-      const res = document.createElement("span");
-      res.className = "expr-result";
-      res.textContent = `= ${formatResultValue(info.result)}`;
-      metaEl.appendChild(res);
+      setInlineAnswer(formatResultValue(info.result));
     } else if (info.regression) {
       const card = document.createElement("div");
       card.className = "desmos-reg-card";
@@ -1354,6 +1368,7 @@
 
   function renderExpressionList() {
     exprListEl.innerHTML = "";
+    editorsById.clear();
     let num = 1;
     let currentFolder = null;
 
@@ -1641,193 +1656,36 @@
             body.appendChild(card);
           }
         }
-      } else if (item.integral) {
-        // Visual Desmos Integral Row: ∫ [hi/lo] [integrand] d[var]
-        const wrap = document.createElement("div");
-        wrap.className = "desmos-int-wrap";
-
-        const glyph = document.createElement("span");
-        glyph.className = "int-glyph";
-        glyph.textContent = "∫";
-
-        const boundsCol = document.createElement("div");
-        boundsCol.className = "int-bounds";
-
-        const hiInp = document.createElement("input");
-        hiInp.className = "int-bound-inp";
-        hiInp.type = "text";
-        hiInp.placeholder = "b";
-        hiInp.value = item.integral.hi;
-        hiInp.title = "Upper bound";
-        hiInp.dataset.intPart = "hi";
-
-        const loInp = document.createElement("input");
-        loInp.className = "int-bound-inp";
-        loInp.type = "text";
-        loInp.placeholder = "a";
-        loInp.value = item.integral.lo;
-        loInp.title = "Lower bound";
-        loInp.dataset.intPart = "lo";
-        loInp.dataset.input = item.id;
-
-        boundsCol.append(hiInp, loInp);
-
-        const bodyInp = document.createElement("input");
-        bodyInp.className = "int-body-inp";
-        bodyInp.type = "text";
-        bodyInp.placeholder = "function, e.g. sin(x)";
-        bodyInp.value = item.integral.body;
-        bodyInp.dataset.intPart = "body";
-
-        const diffWrap = document.createElement("span");
-        diffWrap.className = "int-diff";
-        const dLbl = document.createElement("span");
-        dLbl.textContent = "d";
-        const varInp = document.createElement("input");
-        varInp.className = "int-var-inp";
-        varInp.type = "text";
-        varInp.maxLength = 6;
-        varInp.value = item.integral.v || "x";
-        varInp.title = "Variable of integration";
-        varInp.dataset.intPart = "v";
-        diffWrap.append(dLbl, varInp);
-
-        const autoSize = (el, minCols) => {
-          el.size = Math.max(minCols, (el.value || "").length + 1);
-        };
-        autoSize(hiInp, 2);
-        autoSize(loInp, 2);
-        autoSize(bodyInp, 6);
-
-        const syncIntExpr = () => {
-          autoSize(hiInp, 2);
-          autoSize(loInp, 2);
-          autoSize(bodyInp, 6);
-          const lo = item.integral.lo.trim();
-          const hi = item.integral.hi.trim();
-          const body = item.integral.body.trim();
-          const v = (item.integral.v || "x").trim() || "x";
-          item.expr = (lo && hi && body) ? `int(${body}, ${v}, ${lo}, ${hi})` : "";
-          recomputeAll();
-          updateMetaForItem(item, metaEl);
-          requestDraw();
-          saveToStorage();
-        };
-
-        const applyQuickSymbols = (el) => {
-          let val = el.value;
-          let caret = el.selectionStart ?? val.length;
-          let before = val.slice(0, caret);
-          const after = val.slice(caret);
-          const reps = [
-            [/<=$/, "≤"], [/>=$/, "≥"], [/!=$/, "≠"],
-            [/(^|[^a-zA-Z])pi$/, "$1π"], [/(^|[^a-zA-Z])theta$/, "$1θ"],
-            [/(^|[^a-zA-Z])tau$/, "$1τ"], [/(^|[^a-zA-Z])inf$/, "$1∞"],
-            [/\bsqrt\($/, "√("],
-          ];
-          for (const [re, rep] of reps) {
-            if (re.test(before)) {
-              before = before.replace(re, rep);
-              el.value = before + after;
-              el.setSelectionRange(before.length, before.length);
-              break;
-            }
-          }
-        };
-
-        const wirePart = (el, key, prevEl, nextEl) => {
-          el.spellcheck = false;
-          el.autocomplete = "off";
-          el.onfocus = () => {
-            focusedItemId = item.id;
-            focusedSubInputEl = el;
-            document.querySelectorAll(".expr-row").forEach((r) => r.classList.toggle("focused", r.dataset.id === item.id));
-          };
-          el.oninput = () => {
-            if (key !== "v") applyQuickSymbols(el);
-            item.integral[key] = el.value;
-            syncIntExpr();
-          };
-          el.onkeydown = (e) => {
-            if (e.key === "Tab" && !e.shiftKey && nextEl) {
-              e.preventDefault();
-              nextEl.focus();
-            } else if (e.key === "Tab" && e.shiftKey && prevEl) {
-              e.preventDefault();
-              prevEl.focus();
-            } else if (e.key === "ArrowUp" && key === "lo") {
-              e.preventDefault();
-              hiInp.focus();
-            } else if (e.key === "ArrowDown" && key === "hi") {
-              e.preventDefault();
-              loInp.focus();
-            } else if (e.key === "ArrowRight" && el.selectionStart === el.value.length && nextEl) {
-              e.preventDefault();
-              nextEl.focus();
-            } else if (e.key === "ArrowLeft" && el.selectionStart === 0 && prevEl) {
-              e.preventDefault();
-              prevEl.focus();
-            } else if (e.key === "Enter") {
-              e.preventDefault();
-              pushUndo();
-              const last = items[items.length - 1];
-              const blank = makeItem({ type: "expr", expr: "", folderId: last ? last.folderId : null });
-              items.push(blank);
-              focusedItemId = blank.id;
-              renderExpressionList();
-              focusExprInput(blank.id);
-              saveToStorage();
-            } else if (e.key === "Backspace" && !item.integral.lo && !item.integral.hi && !item.integral.body) {
-              e.preventDefault();
-              item.integral = null;
-              item.expr = "";
-              renderExpressionList();
-              focusExprInput(item.id);
-              saveToStorage();
-            }
-          };
-        };
-
-        wirePart(loInp, "lo", null, hiInp);
-        wirePart(hiInp, "hi", loInp, bodyInp);
-        wirePart(bodyInp, "body", hiInp, varInp);
-        wirePart(varInp, "v", bodyInp, null);
-
-        wrap.append(glyph, boundsCol, bodyInp, diffWrap);
-        const line = document.createElement("div");
-        line.className = "expr-input-line";
-        line.appendChild(wrap);
-        body.appendChild(line);
       } else {
-        // Standard Expression row
+        // Live Desmos/MathQuill-style visual equation editor (^, _, /, √, ∫, d/d[var])
         const line = document.createElement("div");
         line.className = "expr-input-line";
-        const input = document.createElement("input");
-        input.className = "expr-input";
-        input.type = "text";
-        input.spellcheck = false;
-        input.autocomplete = "off";
-        input.placeholder = "e.g. y = sin(x), x^2 + y^2 = 9, r = cos(3θ)";
-        input.value = item.expr;
-        input.dataset.input = item.id;
 
-        input.onfocus = () => {
-          focusedItemId = item.id;
-          focusedSubInputEl = input;
-          document.querySelectorAll(".expr-row").forEach((el) => el.classList.toggle("focused", el.dataset.id === item.id));
-        };
+        // Upgrade legacy item.integral into mathTree seamlessly
+        if (!item.mathTree && item.integral) {
+          item.mathTree = [{
+            t: "int",
+            lo: window.MathEditorUtil.parseItems(item.integral.lo || ""),
+            hi: window.MathEditorUtil.parseItems(item.integral.hi || ""),
+            body: window.MathEditorUtil.parseItems(item.integral.body || ""),
+            v: window.MathEditorUtil.parseItems(item.integral.v || "x"),
+          }];
+          item.integral = null;
+        }
 
-        input.onblur = () => {
-          setTimeout(() => hideAutocomplete(), 120);
-        };
-
-        input.oninput = () => {
-          // ── Desmos-style Instant Row Conversions (table, note, folder, int) ──
-          const rawTrim = input.value.trim().toLowerCase();
-          if (rawTrim === "table" || rawTrim === "note" || rawTrim === "folder") {
+        const editor = new window.MathEditor({
+          initialItems: item.mathTree ? JSON.parse(JSON.stringify(item.mathTree)) : undefined,
+          initialExpr: item.mathTree ? "" : item.expr,
+          placeholder: "e.g. y = sin(x), x^2, y_1~mx_1+b, int, d/dx",
+          onFocus: () => {
+            focusedItemId = item.id;
+            focusedSubInputEl = null;
+            document.querySelectorAll(".expr-row").forEach((el) => el.classList.toggle("focused", el.dataset.id === item.id));
+          },
+          onSpecialRow: (kind) => {
             pushUndo();
             const idx = items.findIndex((x) => x.id === item.id);
-            const replacement = makeItem({ type: rawTrim, folderId: item.folderId });
+            const replacement = makeItem({ type: kind, folderId: item.folderId });
             items[idx] = replacement;
             focusedItemId = replacement.id;
             hideAutocomplete();
@@ -1835,102 +1693,31 @@
             renderExpressionList();
             requestDraw();
             saveToStorage();
-            return;
-          }
-          if (rawTrim === "int" || rawTrim === "int(") {
-            pushUndo();
-            item.integral = { lo: "", hi: "", body: "", v: "x" };
-            item.expr = "";
-            focusedItemId = item.id;
-            hideAutocomplete();
+            return true;
+          },
+          onChange: (exprStr, treeJson) => {
+            const hadSlider = Boolean(item.slider);
+            const prevInfo = evalCache.byId[item.id];
+            const prevKind = prevInfo ? prevInfo.kind : "";
+            item.expr = exprStr;
+            item.mathTree = treeJson;
             recomputeAll();
-            renderExpressionList();
-            const loEl = document.querySelector(`.expr-row[data-id="${item.id}"] [data-int-part="lo"]`);
-            if (loEl) { loEl.focus(); focusedSubInputEl = loEl; }
+            const nowHasSlider = Boolean(item.slider);
+            const info = evalCache.byId[item.id];
+            const nowKind = info ? info.kind : "";
+            if (hadSlider !== nowHasSlider || (prevKind !== nowKind && (nowKind === "polar" || nowKind === "parametric" || prevKind === "polar" || prevKind === "parametric"))) {
+              renderExpressionList();
+              const refreshedEd = editorsById.get(item.id);
+              if (refreshedEd) {
+                refreshedEd.focus();
+              }
+            } else {
+              updateRowMeta(item);
+            }
             requestDraw();
             saveToStorage();
-            return;
-          }
-
-          // ── Safe Instant Math Symbol Auto-Replace ───────────────────────
-          let val = input.value;
-          let caret = input.selectionStart ?? val.length;
-          const before = val.slice(0, caret);
-          const after = val.slice(caret);
-          const replacements = [
-            [/<=$/, "≤"],
-            [/>=$/, "≥"],
-            [/!=$/, "≠"],
-            [/(^|[^a-zA-Z])pi$/, "$1π"],
-            [/(^|[^a-zA-Z])theta$/, "$1θ"],
-            [/(^|[^a-zA-Z])tau$/, "$1τ"],
-            [/(^|[^a-zA-Z])inf$/, "$1∞"],
-            [/\bsqrt\($/, "√("],
-            [/\bint\($/, "∫("],
-            [/\bsum\($/, "∑("],
-            [/\bprod\($/, "∏("],
-          ];
-          let nextBefore = before;
-          for (const [re, rep] of replacements) {
-            if (re.test(nextBefore)) {
-              nextBefore = nextBefore.replace(re, rep);
-              break;
-            }
-          }
-          if (nextBefore !== before) {
-            input.value = nextBefore + after;
-            input.setSelectionRange(nextBefore.length, nextBefore.length);
-          }
-
-          const hadSlider = Boolean(item.slider);
-          item.expr = input.value;
-          recomputeAll();
-          const nowHasSlider = Boolean(item.slider);
-          const info = evalCache.byId[item.id];
-          const needsRebuild = (hadSlider !== nowHasSlider) || (info && (info.kind === "polar" || info.kind === "parametric"));
-          if (needsRebuild) {
-            const sel = [input.selectionStart, input.selectionEnd];
-            renderExpressionList();
-            const refreshed = document.querySelector(`[data-input="${item.id}"]`);
-            if (refreshed) {
-              refreshed.focus();
-              refreshed.setSelectionRange(sel[0], sel[1]);
-            }
-          } else {
-            updateAllMeta();
-            syncSliderValues(item.id);
-          }
-          updateAutocomplete(input, item);
-          requestDraw();
-          saveToStorage();
-        };
-
-        input.onkeydown = (e) => {
-          if (acVisible && acItems.length > 0) {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              acIndex = (acIndex + 1) % acItems.length;
-              renderAutocompleteList();
-              return;
-            }
-            if (e.key === "ArrowUp") {
-              e.preventDefault();
-              acIndex = (acIndex - 1 + acItems.length) % acItems.length;
-              renderAutocompleteList();
-              return;
-            }
-            if (e.key === "Tab") {
-              e.preventDefault();
-              applyAutocomplete(acItems[acIndex], input, item);
-              return;
-            }
-            if (e.key === "Escape") {
-              hideAutocomplete();
-              return;
-            }
-          }
-          if (e.key === "Enter") {
-            e.preventDefault();
+          },
+          onEnter: () => {
             pushUndo();
             const last = items[items.length - 1];
             const blank = makeItem({ type: "expr", expr: "", folderId: last ? last.folderId : null });
@@ -1939,22 +1726,28 @@
             renderExpressionList();
             focusExprInput(blank.id);
             saveToStorage();
-          } else if (e.key === "Backspace" && input.value === "" && items.length > 1) {
-            e.preventDefault();
+          },
+          onBackspaceEmpty: () => {
+            if (items.length <= 1) return;
             const idx = items.findIndex((x) => x.id === item.id);
             const prev = items[idx - 1];
             deleteItem(item.id);
             if (prev) focusExprInput(prev.id);
-          } else if (e.key === "ArrowDown") {
+          },
+          onArrowRow: (dir) => {
             const idx = items.findIndex((x) => x.id === item.id);
-            const next = items.slice(idx + 1).find((x) => x.type === "expr");
-            if (next) { e.preventDefault(); focusExprInput(next.id); }
-          } else if (e.key === "ArrowUp") {
-            const idx = items.findIndex((x) => x.id === item.id);
-            const prev = items.slice(0, idx).reverse().find((x) => x.type === "expr");
-            if (prev) { e.preventDefault(); focusExprInput(prev.id); }
-          }
-        };
+            const target = dir > 0
+              ? items.slice(idx + 1).find((x) => x.type === "expr")
+              : items.slice(0, idx).reverse().find((x) => x.type === "expr");
+            if (target) focusExprInput(target.id);
+          },
+        });
+        editor.el.dataset.input = item.id;
+        editorsById.set(item.id, editor);
+
+        const inlineRes = document.createElement("span");
+        inlineRes.className = "expr-inline-result";
+        inlineRes.dataset.inlineRes = item.id;
 
         const dup = document.createElement("button");
         dup.className = "delete-btn";
@@ -1976,16 +1769,8 @@
         del.textContent = "✕";
         del.title = "Delete expression";
         del.onclick = () => deleteItem(item.id);
-        line.append(input, dup, del);
+        line.append(editor.el, inlineRes, dup, del);
         body.appendChild(line);
-
-        // Live pretty-math preview (renders x², π, θ, √, subscripts cleanly!)
-        const prettyEl = document.createElement("div");
-        prettyEl.className = "expr-pretty";
-        prettyEl.dataset.pretty = item.id;
-        const pTxt = prettyMath(item.expr);
-        prettyEl.textContent = pTxt && pTxt !== item.expr ? pTxt : "";
-        body.appendChild(prettyEl);
 
         const meta = document.createElement("div");
         meta.className = "expr-meta";
@@ -2132,6 +1917,8 @@
 
   function focusExprInput(id) {
     focusedItemId = id;
+    const ed = editorsById.get(id);
+    if (ed) { ed.focus(); return; }
     const el = document.querySelector(`[data-input="${id}"]`);
     if (el) el.focus();
   }
@@ -2583,16 +2370,15 @@
       target = makeItem({ type: "expr", expr: "" });
       items.push(target);
       focusedItemId = target.id;
+      recomputeAll();
+      renderExpressionList();
     }
-    pushUndo();
-    target.integral = { lo: "", hi: "", body: "", v: "x" };
-    target.expr = "";
-    recomputeAll();
-    renderExpressionList();
-    const loEl = document.querySelector(`.expr-row[data-id="${target.id}"] [data-int-part="lo"]`);
-    if (loEl) { loEl.focus(); focusedSubInputEl = loEl; }
-    requestDraw();
-    saveToStorage();
+    const ed = editorsById.get(target.id);
+    if (ed) {
+      pushUndo();
+      ed.insertIntegral();
+      ed.focus();
+    }
   }
 
   function handleKeypadPress(k) {
@@ -2610,6 +2396,23 @@
     if (!focusedItemId) {
       const first = items.find((x) => x.type === "expr");
       if (first) focusExprInput(first.id);
+    }
+    const ed = editorsById.get(focusedItemId);
+    if (ed) {
+      if (k.action === "left") { ed.moveLeft(); ed.focus(); return; }
+      if (k.action === "right") { ed.moveRight(); ed.focus(); return; }
+      if (k.action === "backspace") { ed.backspace(); ed.focus(); return; }
+      if (k.action === "enter") { ed.onEnter(); return; }
+      if (k.pair) {
+        ed.insertText(k.ins + k.pair);
+        ed.moveLeft();
+        ed.focus();
+        return;
+      }
+      if (k.ins === "d/dx(") { ed.insertDeriv("x"); ed.focus(); return; }
+      ed.insertText(k.ins || "");
+      ed.focus();
+      return;
     }
     const rowInput = document.querySelector(`[data-input="${focusedItemId}"]`);
     const input = (focusedSubInputEl && document.body.contains(focusedSubInputEl) && focusedSubInputEl.closest(`[data-id="${focusedItemId}"]`))
@@ -3214,11 +3017,15 @@
       : document.querySelector(`[data-input="${focusedItemId}"]`);
   $("kp-left").onmousedown = (e) => e.preventDefault();
   $("kp-left").onclick = () => {
+    const ed = editorsById.get(focusedItemId);
+    if (ed) { ed.moveLeft(); ed.focus(); return; }
     const inp = getActiveInput();
     if (inp) { const p = Math.max(0, inp.selectionStart - 1); inp.focus(); inp.setSelectionRange(p, p); }
   };
   $("kp-right").onmousedown = (e) => e.preventDefault();
   $("kp-right").onclick = () => {
+    const ed = editorsById.get(focusedItemId);
+    if (ed) { ed.moveRight(); ed.focus(); return; }
     const inp = getActiveInput();
     if (inp) { const p = Math.min(inp.value.length, inp.selectionEnd + 1); inp.focus(); inp.setSelectionRange(p, p); }
   };
