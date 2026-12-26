@@ -1692,7 +1692,17 @@
         varInp.dataset.intPart = "v";
         diffWrap.append(dLbl, varInp);
 
+        const autoSize = (el, minCols) => {
+          el.size = Math.max(minCols, (el.value || "").length + 1);
+        };
+        autoSize(hiInp, 2);
+        autoSize(loInp, 2);
+        autoSize(bodyInp, 6);
+
         const syncIntExpr = () => {
+          autoSize(hiInp, 2);
+          autoSize(loInp, 2);
+          autoSize(bodyInp, 6);
           const lo = item.integral.lo.trim();
           const hi = item.integral.hi.trim();
           const body = item.integral.body.trim();
@@ -2477,7 +2487,17 @@
     { title: "LIST OPERATIONS", items: ["repeat(", "join(", "sort(", "shuffle(", "unique("] },
     { title: "VISUALIZATIONS", items: ["histogram(", "dotplot(", "boxplot("] },
     { title: "PROBABILITY DISTRIBUTIONS", items: ["normaldist(0, 1, -1, 1)", "tdist(10, -2, 2)", "chisqdist(4, 0, 9.49)", "uniformdist(0, 10, 2, 6)", "binomialdist(10, 0.5, 4, 7)", "poissondist(4, 2, 6)"] },
-    { title: "CALCULUS", items: ["__VISUAL_INT__", "d/dx(", "sum(k=1, 10, ", "prod(k=1, 5, "] },
+    { title: "CALCULUS", items: [
+      { label: "exp", ins: "exp(" },
+      { label: "ln", ins: "ln(" },
+      { label: "log", ins: "log(" },
+      { html: "log<sub><i>a</i></sub>", ins: "log(", title: "log(x, a) — custom base" },
+      { html: "<span style=\"display:inline-flex;flex-direction:column;line-height:0.9;font-size:10px;\"><span style=\"border-bottom:1px solid currentColor;padding:0 2px;\"><i>d</i></span><span><i>dx</i></span></span>", ins: "d/dx(", title: "Derivative d/dx(...)" },
+      { html: "<i>f′</i>", ins: "f'(x)", title: "Prime derivative f'(x)" },
+      { label: "∫", action: "integral", title: "Definite Integral ∫" },
+      { label: "∑", ins: "sum(k=1, 10, ", title: "Summation ∑" },
+      { label: "∏", ins: "prod(k=1, 5, ", title: "Product ∏" },
+    ] },
     { title: "HYPERBOLIC TRIG FUNCTIONS", items: ["sinh(", "cosh(", "tanh(", "csch(", "sech(", "coth("] },
     { title: "NUMBER THEORY", items: ["lcm(", "gcd(", "mod(", "ceil(", "floor(", "round(", "sign(", "nPr(", "nCr("] },
     { title: "GEOMETRY", items: ["distance(", "midpoint(", "polygon("] },
@@ -2532,17 +2552,21 @@
       ttl.textContent = cat.title;
       const g = document.createElement("div");
       g.className = "fn-cat-grid";
-      for (const ins of cat.items) {
+      for (const entry of cat.items) {
+        const item = typeof entry === "string" ? { ins: entry } : entry;
         const b = document.createElement("button");
-        const cleanLabel = ins === "__VISUAL_INT__" ? "∫" : ins.split("(")[0].replace("[[1,2],[3,4]]", "[[…]]");
-        b.textContent = cleanLabel;
-        b.title = ins === "__VISUAL_INT__" ? "Definite Integral ∫" : ins;
+        if (item.html) {
+          b.innerHTML = item.html;
+        } else {
+          b.textContent = item.label || item.ins.split("(")[0].replace("[[1,2],[3,4]]", "[[…]]");
+        }
+        b.title = item.title || item.ins || "";
         b.onmousedown = (e) => e.preventDefault();
         b.onclick = () => {
-          if (ins === "__VISUAL_INT__") {
+          if (item.action === "integral") {
             openVisualIntegralInCurrentRow();
           } else {
-            handleKeypadPress({ ins });
+            handleKeypadPress({ ins: item.ins });
           }
           funcsPop.classList.add("hidden");
         };
