@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlparse
 
 ROOT_DIR = Path(__file__).resolve().parent
 HOST = "0.0.0.0"
-PORT = int(os.environ.get("PORT", "8787"))
+PORT = int(os.environ.get("PORT") or "8787")
 
 SESSIONS_FILE = Path(os.environ.get("SESSIONS_FILE", "/tmp/varsna_sessions.json"))
 LOCK = threading.Lock()
@@ -137,6 +137,17 @@ class TeacherHandler(BaseHTTPRequestHandler):
     def do_OPTIONS(self) -> None:
         self.send_response(204)
         self._send_cors()
+        self.end_headers()
+
+    def do_HEAD(self) -> None:
+        path = urlparse(self.path).path
+        if path in ("/health", "/", "/calc", "/student", "/teacher"):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json" if path == "/health" else "text/html; charset=utf-8")
+            self._send_cors()
+            self.end_headers()
+            return
+        self.send_response(404)
         self.end_headers()
 
     def do_GET(self) -> None:
@@ -377,10 +388,14 @@ class TeacherHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "Not found."})
 
 
+class ReusableThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+
+
 def main() -> None:
     _load_sessions()
     ip = _local_ip()
-    server = ThreadingHTTPServer((HOST, PORT), TeacherHandler)
+    server = ReusableThreadingHTTPServer((HOST, PORT), TeacherHandler)
     print("=" * 56)
     print("  Varsna Unified Server")
     print(f"  Homepage:          http://localhost:{PORT}/")
