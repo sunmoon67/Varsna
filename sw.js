@@ -1,10 +1,13 @@
-const CACHE_NAME = "varsna-v8";
+const CACHE_NAME = "varsna-v9";
 const ASSETS = [
   "/",
   "/portal.html",
   "/student",
+  "/teacher",
+  "/teacher.html",
   "/index.html",
   "/styles.css",
+  "/offline_exam.js",
   "/math_engine.js",
   "/graph_renderer.js",
   "/app.js",
@@ -34,7 +37,6 @@ self.addEventListener("fetch", (event) => {
   if (
     event.request.method !== "GET" ||
     url.pathname.startsWith("/api/") ||
-    url.pathname === "/teacher" ||
     url.pathname === "/health"
   ) {
     return;

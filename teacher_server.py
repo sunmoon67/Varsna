@@ -8,6 +8,7 @@ Then open http://localhost:8765/teacher in your browser.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import json
 import mimetypes
@@ -67,6 +68,14 @@ def _gen_join_code() -> str:
 def _gen_unlock_code() -> str:
     # 6-digit unlock code for safer internet-facing sessions.
     return f"{secrets.randbelow(900000) + 100000}"
+
+
+def _compute_offline_tag(flags_char: str, salt: str, unlock_code: str, length: int = 16) -> str:
+    """Matches OfflineExam.computeTag in offline_exam.js so students can unlock offline if Wi-Fi drops."""
+    h = f"VARSNA-EXAM-V1|{flags_char.upper()}|{salt.upper()}|{str(unlock_code or '').strip().upper()}"
+    for _ in range(2000):
+        h = hashlib.sha256(h.encode("utf-8")).hexdigest()
+    return h[:length].upper()
 
 
 def _local_ip() -> str:
@@ -293,6 +302,8 @@ class TeacherHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {
                     "studentId": sid,
                     "restrictions": sess["restrictions"],
+                    "unlockSalt": join_code,
+                    "unlockTag": _compute_offline_tag("0", join_code, sess["unlockCode"], 16),
                 })
                 return
 

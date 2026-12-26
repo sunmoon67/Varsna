@@ -9,19 +9,23 @@
     :root { --bg:#0f172a; --card:#1e293b; --border:#334155; --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; }
     * { box-sizing: border-box; }
     body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
-    header { padding:16px 24px; background:#0b1120; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+    header { padding:16px 24px; background:#0b1120; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
     header h1 { margin:0; font-size:18px; display:flex; align-items:center; gap:10px; }
     .badge { font-size:10px; font-weight:700; padding:3px 8px; border-radius:99px; background:#16a34a; color:#fff; }
-    main { max-width:1040px; margin:24px auto; padding:0 20px; display:flex; flex-direction:column; gap:18px; }
+    .badge.offline { background:#d97706; }
+    main { max-width:1040px; margin:24px auto; padding:0 20px 40px; display:flex; flex-direction:column; gap:18px; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; }
     .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
     .codes { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    @media (max-width:740px) { .grid-2, .codes { grid-template-columns:1fr; } }
     .code-box { background:#0b1120; border:1px solid var(--border); border-radius:10px; padding:14px 16px; }
     .code-label { font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); font-weight:700; }
-    .code-val { font-size:32px; font-weight:800; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; margin-top:4px; color:var(--accent); }
+    .code-val { font-size:28px; font-weight:800; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; margin-top:4px; color:var(--accent); word-break:break-all; }
     .code-val.unlock { color:#fde047; }
+    .code-val.offline-code { color:#4ade80; font-size:24px; }
     button { background:var(--accent); color:#0b1120; border:none; border-radius:8px; padding:9px 14px; font-weight:700; cursor:pointer; font-size:13px; }
     button.sec { background:#334155; color:var(--text); }
+    button.green { background:var(--ok); color:#052e16; }
     button.danger { background:var(--bad); color:#fff; }
     button:hover { filter:brightness(1.08); }
     input[type="text"], input[type="password"] { padding:9px 11px; border-radius:8px; border:1px solid var(--border); background:#0b1120; color:var(--text); font-size:13.5px; }
@@ -38,11 +42,15 @@
     .row-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
     .hidden { display:none !important; }
     .muted { color:var(--muted); font-size:12.5px; }
+    .info-strip { background:rgba(245,158,11,0.14); border:1px solid rgba(251,191,36,0.4); color:#fde68a; border-radius:10px; padding:12px 14px; font-size:13px; line-height:1.5; }
+    .verify-ok { background:rgba(34,197,94,0.15); border:1px solid rgba(74,222,128,0.45); color:#bbf7d0; padding:12px; border-radius:10px; font-size:13px; margin-top:10px; }
+    .verify-bad { background:rgba(239,68,68,0.18); border:1px solid rgba(248,113,113,0.45); color:#fecaca; padding:12px; border-radius:10px; font-size:13px; margin-top:10px; }
+    .err { color:#f87171; font-size:12.5px; margin-top:6px; font-weight:600; }
   </style>
 </head>
 <body>
   <header>
-    <h1><img src="logo.jpg" alt="Varsna" style="width:30px;height:30px;border-radius:8px;object-fit:cover;" /> Varsna Teacher Dashboard <span class="badge">LIVE</span></h1>
+    <h1><img src="logo.jpg" alt="Varsna" style="width:30px;height:30px;border-radius:8px;object-fit:cover;" /> Varsna Teacher Dashboard <span id="mode-badge" class="badge">LIVE</span></h1>
     <div class="row-actions">
       <a href="/" style="color:#cbd5e1;text-decoration:none;font-size:13px;font-weight:600;padding:6px 12px;border:1px solid var(--border);border-radius:8px;">← Home</a>
       <a href="/student" style="color:#7dd3fc;text-decoration:none;font-size:13px;font-weight:600;padding:6px 12px;border:1px solid var(--border);border-radius:8px;">Open Calculator</a>
@@ -57,9 +65,9 @@
         <div>
           <label class="muted">Custom Teacher Unlock Code (optional, min 4 chars)</label>
           <div style="margin-top:6px;">
-            <input id="custom-unlock" type="text" placeholder="Leave blank for random 4-digit PIN" style="width:100%;" />
+            <input id="custom-unlock" type="text" placeholder="Leave blank for random 6-digit code" style="width:100%;" />
           </div>
-          <p class="muted">Keep the Unlock Code private! Students cannot exit Test Lockdown Mode without it (or until you click Unlock).</p>
+          <p class="muted">Keep the Unlock Code private! Students cannot exit Test Lockdown Mode without it (even 100% offline).</p>
         </div>
         <div>
           <div class="code-label">Feature Restrictions</div>
@@ -68,121 +76,322 @@
           <label class="chk"><input type="checkbox" id="r-dist" /> Disable Distributions &amp; Inference</label>
         </div>
       </div>
-      <div style="margin-top:14px;">
-        <button id="btn-create">Create Test Session</button>
+      <div id="setup-err" class="err"></div>
+      <div class="row-actions" style="margin-top:14px;">
+        <button id="btn-create">Create Live Session</button>
+        <button id="btn-create-offline" class="green">Create Offline Exam Code (No Internet)</button>
       </div>
     </section>
 
     <!-- Active Session Card -->
     <section id="session-card" class="hidden" style="display:flex; flex-direction:column; gap:18px;">
+      <div id="offline-explain" class="info-strip hidden">
+        <strong>100% Offline Exam Mode Active!</strong> Zero internet or server required:
+        <br />1. Write the green <strong>Offline Exam Code</strong> on the board. Students enter it on Varsna's homepage (<code>I'm a Student</code>) to lock in with your exact restrictions (<strong><span id="off-rest-label">None</span></strong>).
+        <br />2. Students on this <strong>same browser</strong> show up live below automatically. Students on other offline devices show you their <strong>Turn-In Receipt</strong> (with timestamped violations &amp; checksum) when you walk over and type your secret Unlock Code!
+      </div>
+
       <div class="card">
         <div class="codes">
-          <div class="code-box">
-            <div class="code-label">Student Join Code (Share on Board)</div>
+          <div class="code-box" id="live-code-box">
+            <div class="code-label">Student Join Code (Live Server)</div>
             <div id="join-code-val" class="code-val">---</div>
             <div class="muted" style="margin-top:4px;">Server URL: <code id="server-url-val"></code></div>
+            <div id="backup-exam-row" class="muted hidden" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+              Backup Offline Exam Code: <code id="backup-exam-code" style="color:#4ade80;font-weight:700;"></code>
+              <button class="sec" id="btn-copy-backup" style="padding:3px 8px;font-size:11px;margin-left:6px;">Copy</button>
+            </div>
           </div>
+
+          <div class="code-box hidden" id="offline-code-box">
+            <div class="code-label">Offline Exam Code (Share on Board — No Wi-Fi!)</div>
+            <div id="offline-exam-val" class="code-val offline-code">VRS-...</div>
+            <div class="row-actions" style="margin-top:8px;">
+              <button class="sec" id="btn-copy-exam">Copy Exam Code</button>
+              <span class="muted">Restrictions: <strong id="off-rest-short">None</strong></span>
+            </div>
+          </div>
+
           <div class="code-box">
             <div class="code-label">Teacher Unlock Code (Keep Secret)</div>
-            <div id="unlock-code-val" class="code-val unlock">••••</div>
+            <div id="unlock-code-val" class="code-val unlock">••••••</div>
             <div style="margin-top:6px;" class="row-actions">
               <button class="sec" id="btn-toggle-pin">Show Code</button>
-              <button class="danger" id="btn-unlock-all">Unlock ALL Students</button>
+              <button class="danger" id="btn-unlock-all">Unlock ALL</button>
               <button class="sec" id="btn-new-session">End / New Session</button>
             </div>
           </div>
         </div>
         <div class="row-actions" style="margin-top:14px;">
-          <input id="broadcast-msg" type="text" placeholder="Broadcast message to all students (e.g. 5 minutes left!)" style="flex:1;" />
+          <input id="broadcast-msg" type="text" placeholder="Broadcast message to connected students (e.g. 5 minutes left!)" style="flex:1;" />
           <button class="sec" id="btn-broadcast">Send to All</button>
         </div>
       </div>
 
       <div class="card">
-        <div style="display:flex; align-items:center; justify-content:space-between;">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
           <h3 style="margin:0;">Connected Students (<span id="student-count">0</span>)</h3>
           <span id="poll-status" class="muted">Auto-refreshes every 2s</span>
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th>Student</th>
-              <th>Status</th>
-              <th>Time</th>
-              <th>Exprs</th>
-              <th>Violations</th>
-              <th>Last Event</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="roster-body">
-            <tr><td colspan="7" class="muted">Waiting for students to join…</td></tr>
-          </tbody>
-        </table>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Status</th>
+                <th>Time</th>
+                <th>Exprs</th>
+                <th>Violations</th>
+                <th>Last Event</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="roster-body">
+              <tr><td colspan="7" class="muted">Waiting for students to join…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Verify Offline Turn-In Receipt -->
+      <div class="card">
+        <h3 style="margin:0 0 6px;">Verify Student Turn-In Receipt (.json)</h3>
+        <p class="muted" style="margin:0 0 10px;">Upload a student's downloaded receipt file to verify their exam duration, violations, and tamper-evident checksum offline.</p>
+        <div class="row-actions">
+          <input id="receipt-file" type="file" accept=".json,application/json" style="font-size:13px;color:var(--muted);" />
+        </div>
+        <div id="verify-result" class="hidden"></div>
       </div>
     </section>
   </main>
 
+  <script src="offline_exam.js"></script>
   <script>
     const SESSION_KEY = "varsna_teacher_session_v1";
+    let mode = "live"; // "live" | "offline"
     let joinCode = "";
+    let examCode = "";
     let unlockCode = "";
     let teacherToken = "";
+    let restrictions = { regression: false, calculus: false, dist: false };
     let showPin = false;
     let pollTimer = null;
+
+    // Live server roster + same-browser BroadcastChannel roster (merged cleanly!)
+    let serverStudents = [];
+    const localStudents = new Map(); // studentId -> student obj
+    const roomChannel = window.OfflineExam ? window.OfflineExam.createRoomChannel() : null;
 
     const $ = (id) => document.getElementById(id);
     const fmtTime = (s) => `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
 
     $("server-url-val").textContent = location.origin;
 
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
     function saveSession() {
       try {
-        localStorage.setItem(SESSION_KEY, JSON.stringify({ joinCode, unlockCode, teacherToken }));
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ mode, joinCode, examCode, unlockCode, teacherToken, restrictions }));
       } catch (_) {}
     }
 
     function clearSession() {
+      mode = "live";
       joinCode = "";
+      examCode = "";
       unlockCode = "";
       teacherToken = "";
+      restrictions = { regression: false, calculus: false, dist: false };
       showPin = false;
+      serverStudents = [];
+      localStudents.clear();
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       try { localStorage.removeItem(SESSION_KEY); } catch (_) {}
-      $("unlock-code-val").textContent = "••••";
+      $("unlock-code-val").textContent = "••••••";
       $("btn-toggle-pin").textContent = "Show Code";
+      $("mode-badge").textContent = "LIVE";
+      $("mode-badge").classList.remove("offline");
       $("session-card").classList.add("hidden");
       $("setup-card").classList.remove("hidden");
+      $("verify-result").classList.add("hidden");
+    }
+
+    function renderRoster() {
+      const merged = new Map();
+      for (const st of serverStudents) merged.set(st.studentId, st);
+      const now = Date.now();
+      for (const [sid, st] of localStudents.entries()) {
+        const ageSec = (now - st.lastSeenMs) / 1000;
+        let status = st.exited ? "Unlocked" : ageSec > 12 ? "Disconnected" : !st.focused ? "Focus Lost" : ageSec > 6 ? "Idle" : "Active";
+        merged.set(sid, {
+          studentId: sid,
+          name: st.name,
+          status,
+          elapsedSec: Math.max(0, Math.floor((now - st.joinedAtMs) / 1000)),
+          exprCount: st.exprCount || 0,
+          focusLost: st.focusLost || 0,
+          lastEvent: st.lastEvent || "Active",
+          local: true,
+        });
+      }
+      const list = Array.from(merged.values()).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+      $("student-count").textContent = String(list.length);
+      const body = $("roster-body");
+      if (!list.length) {
+        body.innerHTML = mode === "offline"
+          ? '<tr><td colspan="7" class="muted">Offline Exam ready! Share the green Exam Code above. Same-browser student tabs appear here live automatically.</td></tr>'
+          : '<tr><td colspan="7" class="muted">Waiting for students to join…</td></tr>';
+        return;
+      }
+      body.innerHTML = list.map((st) => {
+        const cls = st.status.startsWith("Focus") ? "Focus" : st.status;
+        const srcTag = st.local && mode === "live" ? ' <span class="muted">(local tab)</span>' : "";
+        return `<tr>
+          <td><strong>${escapeHtml(st.name)}</strong>${srcTag}</td>
+          <td><span class="pill ${cls}">${st.status}</span></td>
+          <td>${fmtTime(st.elapsedSec)}</td>
+          <td>${st.exprCount}</td>
+          <td style="color:${st.focusLost > 0 ? "#f87171" : "inherit"};font-weight:${st.focusLost > 0 ? "700" : "400"};">${st.focusLost}</td>
+          <td class="muted">${escapeHtml(st.lastEvent || "Active")}</td>
+          <td class="row-actions">
+            <button class="sec" onclick="window.__msg('${st.studentId}')">Message</button>
+            ${st.status !== "Unlocked" ? `<button class="danger" onclick="window.__unlock('${st.studentId}')">Unlock</button>` : ""}
+          </td>
+        </tr>`;
+      }).join("");
+    }
+
+    if (roomChannel) {
+      roomChannel.onmessage = (ev) => {
+        const msg = ev.data || {};
+        if (msg.type === "heartbeat") {
+          const matchesOffline = examCode && msg.examCode === examCode;
+          const matchesLive = joinCode && msg.joinCode === joinCode;
+          if (!matchesOffline && !matchesLive && !msg.standalone) return;
+          const prev = localStudents.get(msg.studentId);
+          localStudents.set(msg.studentId, {
+            name: msg.name || "Student",
+            joinedAtMs: msg.startTime || (prev ? prev.joinedAtMs : Date.now()),
+            lastSeenMs: Date.now(),
+            focused: Boolean(msg.focused),
+            focusLost: msg.focusLost || 0,
+            exprCount: msg.exprCount || 0,
+            lastEvent: msg.event || (prev ? prev.lastEvent : "Active"),
+            exited: false,
+          });
+          renderRoster();
+        } else if (msg.type === "exit") {
+          const st = localStudents.get(msg.studentId);
+          if (st) {
+            st.exited = true;
+            st.lastSeenMs = Date.now();
+            st.lastEvent = msg.event || "Unlocked";
+            renderRoster();
+          }
+        }
+      };
     }
 
     function showActiveSession() {
-      $("join-code-val").textContent = joinCode;
+      const restText = window.OfflineExam ? window.OfflineExam.formatRestrictions(restrictions) : "None";
+      $("off-rest-label").textContent = restText;
+      $("off-rest-short").textContent = restText;
+      if (mode === "offline") {
+        $("mode-badge").textContent = "OFFLINE";
+        $("mode-badge").classList.add("offline");
+        $("live-code-box").classList.add("hidden");
+        $("offline-code-box").classList.remove("hidden");
+        $("offline-explain").classList.remove("hidden");
+        $("offline-exam-val").textContent = examCode;
+        $("poll-status").textContent = "Offline Mode • Same-browser sync active";
+      } else {
+        $("mode-badge").textContent = "LIVE";
+        $("mode-badge").classList.remove("offline");
+        $("live-code-box").classList.remove("hidden");
+        $("offline-code-box").classList.add("hidden");
+        $("offline-explain").classList.add("hidden");
+        $("join-code-val").textContent = joinCode;
+        if (examCode) {
+          $("backup-exam-code").textContent = examCode;
+          $("backup-exam-row").classList.remove("hidden");
+        } else {
+          $("backup-exam-row").classList.add("hidden");
+        }
+      }
       $("setup-card").classList.add("hidden");
       $("session-card").classList.remove("hidden");
+      renderRoster();
       poll();
       if (pollTimer) clearInterval(pollTimer);
       pollTimer = setInterval(poll, 2000);
     }
 
-    $("btn-create").onclick = async () => {
-      const res = await fetch("/api/session/create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          unlockCode: $("custom-unlock").value.trim(),
-          restrictions: {
-            regression: $("r-reg").checked,
-            calculus: $("r-calc").checked,
-            dist: $("r-dist").checked,
-          },
-        }),
-      });
-      const data = await res.json();
-      joinCode = data.joinCode;
-      unlockCode = data.unlockCode;
-      teacherToken = data.teacherToken;
+    function startOfflineSession() {
+      const customUnlock = $("custom-unlock").value.trim();
+      if (customUnlock && customUnlock.length < 4) {
+        $("setup-err").textContent = "Unlock Code must be at least 4 characters (or leave blank).";
+        return;
+      }
+      $("setup-err").textContent = "";
+      const r = {
+        regression: $("r-reg").checked,
+        calculus: $("r-calc").checked,
+        dist: $("r-dist").checked,
+      };
+      const exam = window.OfflineExam.generateExamCode({ unlockCode: customUnlock, restrictions: r });
+      mode = "offline";
+      joinCode = "";
+      teacherToken = "";
+      examCode = exam.examCode;
+      unlockCode = exam.unlockCode;
+      restrictions = exam.restrictions;
       saveSession();
       showActiveSession();
+    }
+
+    $("btn-create-offline").onclick = startOfflineSession;
+
+    $("btn-create").onclick = async () => {
+      const customUnlock = $("custom-unlock").value.trim();
+      if (customUnlock && customUnlock.length < 4) {
+        $("setup-err").textContent = "Unlock Code must be at least 4 characters (or leave blank).";
+        return;
+      }
+      $("setup-err").textContent = "";
+      const r = {
+        regression: $("r-reg").checked,
+        calculus: $("r-calc").checked,
+        dist: $("r-dist").checked,
+      };
+      if (!navigator.onLine) {
+        startOfflineSession();
+        return;
+      }
+      try {
+        const res = await fetch("/api/session/create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ unlockCode: customUnlock, restrictions: r }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.joinCode) {
+          $("setup-err").textContent = data.error || "Could not create live session.";
+          return;
+        }
+        const backup = window.OfflineExam.generateExamCode({ unlockCode: data.unlockCode, restrictions: data.restrictions || r });
+        mode = "live";
+        joinCode = data.joinCode;
+        examCode = backup.examCode;
+        unlockCode = data.unlockCode;
+        teacherToken = data.teacherToken;
+        restrictions = data.restrictions || r;
+        saveSession();
+        showActiveSession();
+      } catch (_) {
+        startOfflineSession();
+      }
     };
 
     $("btn-new-session").onclick = () => {
@@ -191,30 +400,63 @@
 
     $("btn-toggle-pin").onclick = () => {
       showPin = !showPin;
-      $("unlock-code-val").textContent = showPin ? unlockCode : "••••";
+      $("unlock-code-val").textContent = showPin ? unlockCode : "••••••";
       $("btn-toggle-pin").textContent = showPin ? "Hide Code" : "Show Code";
     };
 
+    function copyText(text, btn) {
+      if (!text) return;
+      navigator.clipboard?.writeText(text).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = orig; }, 1200);
+      }).catch(() => {});
+    }
+    $("btn-copy-exam").onclick = () => copyText(examCode, $("btn-copy-exam"));
+    $("btn-copy-backup").onclick = () => copyText(examCode, $("btn-copy-backup"));
+
     async function unlockStudent(studentId) {
-      await fetch("/api/session/unlock-student", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ joinCode, token: teacherToken, studentId }),
-      });
-      poll();
+      if (roomChannel) {
+        roomChannel.postMessage({ type: "unlock", target: studentId, examCode, joinCode });
+      }
+      if (studentId === "ALL") {
+        for (const st of localStudents.values()) { st.exited = true; st.lastEvent = "Unlocked by teacher"; }
+      } else if (localStudents.has(studentId)) {
+        const st = localStudents.get(studentId);
+        st.exited = true;
+        st.lastEvent = "Unlocked by teacher";
+      }
+      renderRoster();
+      if (mode === "live" && joinCode && teacherToken) {
+        try {
+          await fetch("/api/session/unlock-student", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ joinCode, token: teacherToken, studentId }),
+          });
+          poll();
+        } catch (_) {}
+      }
     }
 
     async function messageStudent(studentId, message) {
       if (!message) return;
-      await fetch("/api/session/message", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ joinCode, token: teacherToken, studentId, message }),
-      });
+      if (roomChannel) {
+        roomChannel.postMessage({ type: "message", target: studentId, message, examCode, joinCode });
+      }
+      if (mode === "live" && joinCode && teacherToken) {
+        try {
+          await fetch("/api/session/message", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ joinCode, token: teacherToken, studentId, message }),
+          });
+        } catch (_) {}
+      }
     }
 
     $("btn-unlock-all").onclick = () => {
-      if (confirm("Remotely unlock ALL connected students?")) unlockStudent("ALL");
+      if (confirm("Unlock ALL connected students?")) unlockStudent("ALL");
     };
 
     $("btn-broadcast").onclick = async () => {
@@ -225,7 +467,12 @@
     };
 
     async function poll() {
-      if (!joinCode) return;
+      if (mode === "offline") {
+        renderRoster();
+        $("poll-status").textContent = `Offline Mode • Local sync (${localStudents.size} tab${localStudents.size === 1 ? "" : "s"})`;
+        return;
+      }
+      if (!joinCode || !teacherToken) return;
       try {
         const res = await fetch(`/api/session/status?joinCode=${encodeURIComponent(joinCode)}&token=${encodeURIComponent(teacherToken)}`, { cache: "no-store" });
         if (res.status === 403 || res.status === 404) {
@@ -237,49 +484,53 @@
           return;
         }
         const data = await res.json();
+        serverStudents = data.students || [];
         $("poll-status").textContent = `Live • Updated ${new Date().toLocaleTimeString()}`;
-        const body = $("roster-body");
-        $("student-count").textContent = String(data.students.length);
-        if (!data.students.length) {
-          body.innerHTML = '<tr><td colspan="7" class="muted">Waiting for students to join…</td></tr>';
-          return;
-        }
-        body.innerHTML = data.students.map((st) => {
-          const cls = st.status.startsWith("Focus") ? "Focus" : st.status;
-          return `<tr>
-            <td><strong>${escapeHtml(st.name)}</strong></td>
-            <td><span class="pill ${cls}">${st.status}</span></td>
-            <td>${fmtTime(st.elapsedSec)}</td>
-            <td>${st.exprCount}</td>
-            <td style="color:${st.focusLost > 0 ? "#f87171" : "inherit"};font-weight:${st.focusLost > 0 ? "700" : "400"};">${st.focusLost}</td>
-            <td class="muted">${escapeHtml(st.lastEvent || "Active")}</td>
-            <td class="row-actions">
-              <button class="sec" onclick="window.__msg('${st.studentId}')">Message</button>
-              ${st.status !== "Unlocked" ? `<button class="danger" onclick="window.__unlock('${st.studentId}')">Unlock</button>` : ""}
-            </td>
-          </tr>`;
-        }).join("");
+        renderRoster();
       } catch (_) {
-        $("poll-status").textContent = "Connection lost — retrying…";
+        $("poll-status").textContent = "Offline / retrying server… (Backup Exam Code still works!)";
+        renderRoster();
       }
     }
 
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-    }
     window.__unlock = unlockStudent;
     window.__msg = (sid) => {
       const m = prompt("Message to send to student:");
       if (m) messageStudent(sid, m);
     };
 
+    // Receipt verification tool
+    $("receipt-file").onchange = async (e) => {
+      const file = e.target.files && e.target.files[0];
+      const out = $("verify-result");
+      if (!file) return;
+      try {
+        const r = JSON.parse(await file.text());
+        const ok = window.OfflineExam && window.OfflineExam.verifyReceiptChecksum(r);
+        out.className = ok ? "verify-ok" : "verify-bad";
+        const logHtml = (r.violationLog || []).length
+          ? "<ul style='margin:6px 0 0 18px;padding:0;'>" + r.violationLog.map((v) => `<li><code>${escapeHtml(v.elapsed || "")}</code> — ${escapeHtml(v.reason || "")}</li>`).join("") + "</ul>"
+          : "None recorded";
+        out.innerHTML = ok
+          ? `<strong>✔ Valid Receipt (${escapeHtml(r.checksum)})</strong><br/>Student: <strong>${escapeHtml(r.studentName)}</strong> • Code: <code>${escapeHtml(r.examCode)}</code> • Duration: ${fmtTime(Math.floor(((r.endedAt || 0) - (r.startedAt || 0)) / 1000))} • Exprs: ${r.exprCount || 0} • Violations: <strong>${r.violationsCount || 0}</strong><br/>Log: ${logHtml}`
+          : `<strong>✘ Receipt Checksum Mismatch!</strong> This file may have been edited or corrupted.`;
+      } catch (_) {
+        out.className = "verify-bad";
+        out.innerHTML = "<strong>✘ Could not read receipt file.</strong> Please choose a valid Varsna <code>.json</code> receipt.";
+      }
+      out.classList.remove("hidden");
+    };
+
     // Restore active teacher session across page refreshes!
     try {
       const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
-      if (saved && saved.joinCode && saved.teacherToken) {
-        joinCode = saved.joinCode;
+      if (saved && (saved.examCode || (saved.joinCode && saved.teacherToken))) {
+        mode = saved.mode || (saved.joinCode && saved.teacherToken ? "live" : "offline");
+        joinCode = saved.joinCode || "";
+        examCode = saved.examCode || "";
         unlockCode = saved.unlockCode || "";
-        teacherToken = saved.teacherToken;
+        teacherToken = saved.teacherToken || "";
+        restrictions = saved.restrictions || { regression: false, calculus: false, dist: false };
         showActiveSession();
       }
     } catch (_) {}

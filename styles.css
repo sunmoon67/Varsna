@@ -1288,6 +1288,42 @@ html, body {
   margin-top: 4px;
 }
 
+.receipt-box {
+  background: var(--surface-alt);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.receipt-box .receipt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 0;
+  border-bottom: 1px dashed var(--border);
+}
+
+.receipt-box .receipt-row:last-child {
+  border-bottom: none;
+}
+
+.receipt-checksum {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.receipt-log {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 /* Fullscreen / Tab-Switch Blocker Wall */
 .lockdown-shield {
   position: fixed;

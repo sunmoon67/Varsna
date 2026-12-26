@@ -192,11 +192,15 @@
         <div class="bounds-grid">
           <label class="modal-field">Mode
             <select id="test-mode-type" class="reg-select" style="height:34px;">
+              <option value="offline">Offline Exam Code (VRS-…)</option>
               <option value="standalone">Standalone (Local PIN)</option>
               <option value="teacher">Connect to Teacher Dashboard</option>
             </select>
           </label>
-          <label id="field-local-pin" class="modal-field">Teacher Unlock Code
+          <label id="field-exam-code" class="modal-field">Offline Exam Code
+            <input id="test-exam-code" type="text" placeholder="e.g. VRS-0K9PR-A4F81C" />
+          </label>
+          <label id="field-local-pin" class="modal-field hidden">Teacher Unlock Code
             <input id="test-local-pin" type="password" placeholder="e.g. 2468" />
           </label>
         </div>
@@ -252,6 +256,20 @@
       </div>
     </div>
 
+    <!-- Turn-In Receipt Modal (shown after unlocking) -->
+    <div id="receipt-modal" class="modal-backdrop hidden">
+      <div class="modal-card" style="width:min(460px,100%);">
+        <h3>Test Turn-In Receipt</h3>
+        <p class="modal-sub">Show this summary to your teacher or download the receipt file to verify offline.</p>
+        <div id="receipt-body" class="receipt-box"></div>
+        <div class="modal-actions" style="flex-wrap:wrap;">
+          <button id="btn-receipt-dl" class="seg-btn active">Download Receipt (.json)</button>
+          <button id="btn-receipt-print" class="seg-btn">Print / PDF</button>
+          <button id="btn-receipt-close" class="seg-btn">Done</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Style Picker Popover (shared across expression dots) -->
     <div id="style-popover" class="popover style-popover hidden">
       <div class="section-title">Color</div>
@@ -273,6 +291,7 @@
     </div>
   </div>
 
+  <script src="offline_exam.js"></script>
   <script src="math_engine.js"></script>
   <script src="graph_renderer.js"></script>
   <script src="app.js"></script>

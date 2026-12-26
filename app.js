@@ -204,20 +204,47 @@
 
   // ── Test Lockdown State (persisted across page refreshes!) ───────────────
   const STUDENT_LOCK_KEY = "varsna_student_session_v1";
+  const OfflineExam = window.OfflineExam || null;
+  const roomChannel = OfflineExam ? OfflineExam.createRoomChannel() : null;
+  let lastReceipt = null;
+
   const lockdown = {
     active: false,
-    mode: "standalone", // "standalone" | "teacher"
+    mode: "standalone", // "standalone" | "offline" | "teacher"
     studentName: "",
     studentId: "",
+    examCode: "",
     localPin: "",
     serverUrl: "",
     joinCode: "",
+    unlockSalt: "",
+    unlockTag: "",
     startTime: 0,
     focusLostCount: 0,
+    violationLog: [],
+    failedUnlocks: 0,
+    unlockLockedUntil: 0,
     restrictions: { regression: false, calculus: false, dist: false },
     timerHandle: null,
     heartbeatHandle: null,
   };
+
+  if (roomChannel) {
+    roomChannel.onmessage = (ev) => {
+      const msg = ev.data || {};
+      if (!lockdown.active) return;
+      const matchesTarget = msg.target === "ALL" || msg.target === lockdown.studentId;
+      const matchesRoom =
+        (lockdown.examCode && msg.examCode === lockdown.examCode) ||
+        (lockdown.joinCode && msg.joinCode === lockdown.joinCode);
+      if (!matchesTarget || !matchesRoom) return;
+      if (msg.type === "message" && msg.message) {
+        alert(`Message from teacher: ${msg.message}`);
+      } else if (msg.type === "unlock") {
+        deactivateLockdown("Teacher remote unlock");
+      }
+    };
+  }
 
   function persistStudentLockdown() {
     try {
@@ -230,11 +257,17 @@
         mode: lockdown.mode,
         studentName: lockdown.studentName,
         studentId: lockdown.studentId,
+        examCode: lockdown.examCode,
         localPin: lockdown.localPin,
         serverUrl: lockdown.serverUrl,
         joinCode: lockdown.joinCode,
+        unlockSalt: lockdown.unlockSalt,
+        unlockTag: lockdown.unlockTag,
         startTime: lockdown.startTime,
         focusLostCount: lockdown.focusLostCount,
+        violationLog: lockdown.violationLog,
+        failedUnlocks: lockdown.failedUnlocks,
+        unlockLockedUntil: lockdown.unlockLockedUntil,
         restrictions: lockdown.restrictions,
         hasEntered: true,
       }));
@@ -271,23 +304,78 @@
     return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
   }
 
+  function escHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function showTurnInReceipt(receipt) {
+    lastReceipt = receipt;
+    const dur = formatElapsed((receipt.endedAt || Date.now()) - (receipt.startedAt || Date.now()));
+    const restText = OfflineExam ? OfflineExam.formatRestrictions(receipt.restrictions) : "None";
+    const logHtml = (receipt.violationLog || []).length
+      ? `<ul class="receipt-log">${receipt.violationLog.map((v) => `<li><code>${escHtml(v.elapsed)}</code> — ${escHtml(v.reason)}</li>`).join("")}</ul>`
+      : `<div style="color:var(--text-muted);font-size:12px;margin-top:4px;">No violations recorded.</div>`;
+    $("receipt-body").innerHTML = `
+      <div class="receipt-row"><span>Student</span><strong>${escHtml(receipt.studentName)}</strong></div>
+      <div class="receipt-row"><span>Session / Code</span><code>${escHtml(receipt.examCode || "Local PIN")}</code></div>
+      <div class="receipt-row"><span>Mode</span><span>${escHtml(receipt.mode === "offline" ? "Offline Exam" : receipt.mode === "teacher" ? "Live Classroom" : "Local PIN")}</span></div>
+      <div class="receipt-row"><span>Duration</span><strong>${dur}</strong></div>
+      <div class="receipt-row"><span>Expressions</span><strong>${receipt.exprCount}</strong></div>
+      <div class="receipt-row"><span>Restrictions</span><span>${escHtml(restText)}</span></div>
+      <div class="receipt-row"><span>Violations</span><strong style="color:${receipt.violationsCount > 0 ? "#ef4444" : "#22c55e"};">${receipt.violationsCount}</strong></div>
+      <div class="receipt-row"><span>Verification Checksum</span><span class="receipt-checksum">${escHtml(receipt.checksum || "—")}</span></div>
+      <div style="margin-top:8px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);">Violation Log</div>
+      ${logHtml}
+    `;
+    $("receipt-modal").classList.remove("hidden");
+  }
+
+  function broadcastLocalHeartbeat(eventLabel = "") {
+    if (!roomChannel || !lockdown.active) return;
+    try {
+      const exprCount = items.filter((it) => it.type === "expr" && it.expr.trim()).length;
+      roomChannel.postMessage({
+        type: "heartbeat",
+        studentId: lockdown.studentId || "local_tab",
+        examCode: lockdown.examCode || "",
+        joinCode: lockdown.joinCode || "",
+        standalone: lockdown.mode === "standalone",
+        name: lockdown.studentName,
+        startTime: lockdown.startTime,
+        exprCount,
+        focusLost: lockdown.focusLostCount,
+        focused: document.hasFocus() && !document.hidden,
+        event: eventLabel || "",
+      });
+    } catch (_) {}
+  }
+
   function activateLockdown(cfg, fromRefresh = false) {
-    const mode = cfg.mode === "teacher" ? "teacher" : "standalone";
+    const mode = cfg.mode === "teacher" ? "teacher" : cfg.mode === "offline" ? "offline" : "standalone";
     lockdown.active = true;
     lockdown.mode = mode;
     lockdown.studentName = String(cfg.studentName || "Student");
-    lockdown.studentId = mode === "teacher" ? String(cfg.studentId || "") : "";
+    lockdown.studentId = String(cfg.studentId || ("off_" + Math.random().toString(36).slice(2, 10)));
+    lockdown.examCode = mode === "offline" ? String(cfg.examCode || "") : "";
     lockdown.localPin = mode === "standalone" ? String(cfg.localPin || "").trim() : "";
     lockdown.serverUrl = mode === "teacher" ? String(cfg.serverUrl || location.origin).replace(/\/+$/, "") : "";
     lockdown.joinCode = mode === "teacher" ? String(cfg.joinCode || "") : "";
+    lockdown.unlockSalt = String(cfg.unlockSalt || "");
+    lockdown.unlockTag = String(cfg.unlockTag || "");
     lockdown.startTime = cfg.startTime || Date.now();
     lockdown.focusLostCount = cfg.focusLostCount || 0;
+    lockdown.violationLog = Array.isArray(cfg.violationLog) ? cfg.violationLog : [];
+    lockdown.failedUnlocks = cfg.failedUnlocks || 0;
+    lockdown.unlockLockedUntil = cfg.unlockLockedUntil || 0;
     lockdown.restrictions = Object.assign({ regression: false, calculus: false, dist: false }, cfg.restrictions || {});
 
     $("lockdown-banner").classList.remove("hidden");
     $("lock-student-label").textContent = lockdown.studentName ? `• ${lockdown.studentName}` : "";
     $("lock-warnings").textContent = lockdown.focusLostCount > 0 ? `Violations: ${lockdown.focusLostCount}` : "";
-    $("lock-conn").textContent = lockdown.mode === "teacher" ? "Connecting…" : "Local PIN (Offline)";
+    $("lock-conn").textContent =
+      mode === "teacher" ? "Connecting…" :
+      mode === "offline" ? `Offline Exam (${lockdown.examCode})` :
+      "Local PIN (Offline)";
     document.querySelector(".topbar").style.visibility = "hidden";
     $("lock-timer").textContent = formatElapsed(Date.now() - lockdown.startTime);
     persistStudentLockdown();
@@ -302,6 +390,7 @@
         "Your session was restored. Click below to enter fullscreen and continue your test."
       );
       if (lockdown.mode === "teacher") sendHeartbeat("Refreshed / Re-entered");
+      else broadcastLocalHeartbeat("Refreshed / Re-entered");
     } else {
       enterBrowserFullscreen().then(() => {
         if (!document.fullscreenElement) {
@@ -318,14 +407,44 @@
       $("lock-timer").textContent = formatElapsed(Date.now() - lockdown.startTime);
     }, 1000);
 
+    if (lockdown.heartbeatHandle) clearInterval(lockdown.heartbeatHandle);
     if (lockdown.mode === "teacher") {
       sendHeartbeat(fromRefresh ? "Refreshed page" : "Joined test");
-      if (lockdown.heartbeatHandle) clearInterval(lockdown.heartbeatHandle);
       lockdown.heartbeatHandle = setInterval(() => sendHeartbeat(), 2500);
+    } else {
+      broadcastLocalHeartbeat(fromRefresh ? "Refreshed page" : "Joined offline exam");
+      lockdown.heartbeatHandle = setInterval(() => broadcastLocalHeartbeat(), 2000);
     }
   }
 
-  function deactivateLockdown() {
+  function deactivateLockdown(reason = "Unlocked") {
+    const exprCount = items.filter((it) => it.type === "expr" && it.expr.trim()).length;
+    const receipt = {
+      studentName: lockdown.studentName || "Student",
+      mode: lockdown.mode,
+      examCode: lockdown.examCode || lockdown.joinCode || "Local PIN",
+      startedAt: lockdown.startTime,
+      endedAt: Date.now(),
+      exprCount,
+      violationsCount: lockdown.focusLostCount,
+      violationLog: lockdown.violationLog.slice(),
+      restrictions: Object.assign({}, lockdown.restrictions),
+      exitReason: reason,
+    };
+    if (OfflineExam) receipt.checksum = OfflineExam.generateReceiptChecksum(receipt);
+
+    if (roomChannel) {
+      try {
+        roomChannel.postMessage({
+          type: "exit",
+          studentId: lockdown.studentId,
+          examCode: lockdown.examCode,
+          joinCode: lockdown.joinCode,
+          event: reason,
+        });
+      } catch (_) {}
+    }
+
     if (lockdown.mode === "teacher" && lockdown.serverUrl && lockdown.studentId) {
       fetch(`${lockdown.serverUrl}/api/student/exit`, {
         method: "POST",
@@ -351,10 +470,12 @@
     recomputeAll();
     renderExpressionList();
     requestDraw();
+    showTurnInReceipt(receipt);
   }
 
   async function sendHeartbeat(eventLabel = "") {
     if (!lockdown.active || lockdown.mode !== "teacher") return;
+    broadcastLocalHeartbeat(eventLabel);
     try {
       const exprCount = items.filter((it) => it.type === "expr" && it.expr.trim()).length;
       const payload = {
@@ -381,20 +502,26 @@
         alert(`Message from teacher: ${data.message}`);
       }
       if (data.unlock) {
-        deactivateLockdown();
+        deactivateLockdown("Teacher remote unlock");
       }
     } catch (_) {
-      $("lock-conn").textContent = "○ Offline (retrying…)";
+      $("lock-conn").textContent = "○ Offline (Unlock Code still works)";
     }
   }
 
   function recordViolation(reason, title, msg) {
     if (!lockdown.active) return;
     lockdown.focusLostCount++;
+    lockdown.violationLog.push({
+      time: new Date().toISOString(),
+      elapsed: formatElapsed(Date.now() - lockdown.startTime),
+      reason,
+    });
     $("lock-warnings").textContent = `Violations: ${lockdown.focusLostCount}`;
     persistStudentLockdown();
     showLockShield(title, msg);
     if (lockdown.mode === "teacher") sendHeartbeat(reason);
+    else broadcastLocalHeartbeat(reason);
   }
 
   window.addEventListener("beforeunload", (e) => {
@@ -474,13 +601,16 @@
         urlInput.value = remembered;
       }
     } catch (_) {}
+    syncTestModeFields();
     $("test-modal").classList.remove("hidden");
   };
-  $("test-mode-type").onchange = () => {
-    const isTeacher = $("test-mode-type").value === "teacher";
-    $("teacher-fields").classList.toggle("hidden", !isTeacher);
-    $("field-local-pin").classList.toggle("hidden", isTeacher);
-  };
+  function syncTestModeFields() {
+    const mode = $("test-mode-type").value;
+    $("teacher-fields").classList.toggle("hidden", mode !== "teacher");
+    $("field-local-pin").classList.toggle("hidden", mode !== "standalone");
+    $("field-exam-code").classList.toggle("hidden", mode !== "offline");
+  }
+  $("test-mode-type").onchange = syncTestModeFields;
   $("btn-test-cancel").onclick = () => $("test-modal").classList.add("hidden");
   $("btn-test-start").onclick = async () => {
     const name = $("test-student-name").value.trim() || "Student";
@@ -491,11 +621,26 @@
       dist: $("rest-dist").checked,
     };
 
-    if (mode === "standalone") {
+    if (mode === "offline") {
+      const rawCode = $("test-exam-code").value.trim();
+      const parsed = OfflineExam ? OfflineExam.parseExamCode(rawCode) : null;
+      if (!parsed) {
+        $("test-setup-error").textContent = "Enter a valid Offline Exam Code (e.g. VRS-0K9PR-A4F81C).";
+        return;
+      }
+      $("test-modal").classList.add("hidden");
+      activateLockdown({
+        mode: "offline",
+        studentName: name,
+        examCode: parsed.normalized,
+        restrictions: parsed.restrictions,
+        violationLog: [],
+      });
+    } else if (mode === "standalone") {
       const pin = $("test-local-pin").value.trim();
       if (!pin) { $("test-setup-error").textContent = "Please set a Teacher Unlock Code."; return; }
       $("test-modal").classList.add("hidden");
-      activateLockdown({ mode: "standalone", studentName: name, localPin: pin, restrictions });
+      activateLockdown({ mode: "standalone", studentName: name, localPin: pin, restrictions, violationLog: [] });
     } else {
       let serverUrl = $("test-server-url").value.trim().replace(/\/+(teacher|student)\/?$/i, "").replace(/\/+$/, "");
       if (serverUrl && !/^https?:\/\//i.test(serverUrl)) {
@@ -526,13 +671,28 @@
           studentId: data.studentId,
           serverUrl,
           joinCode,
+          unlockSalt: data.unlockSalt || "",
+          unlockTag: data.unlockTag || "",
           restrictions: Object.assign(restrictions, data.restrictions || {}),
+          violationLog: [],
         });
       } catch (err) {
-        $("test-setup-error").textContent = `Cannot reach ${serverUrl} (check URL & wait ~30s if Render is waking up).`;
+        $("test-setup-error").textContent = `Cannot reach ${serverUrl} — use Offline Exam Code (VRS-…) to test offline.`;
       }
     }
   };
+
+  function handleFailedUnlockAttempt(msg) {
+    lockdown.failedUnlocks = (lockdown.failedUnlocks || 0) + 1;
+    if (lockdown.failedUnlocks >= 8) {
+      lockdown.unlockLockedUntil = Date.now() + 30000;
+      lockdown.failedUnlocks = 0;
+      $("unlock-error").textContent = "Too many attempts. Locked for 30s.";
+    } else {
+      $("unlock-error").textContent = msg;
+    }
+    persistStudentLockdown();
+  }
 
   $("btn-unlock-open").onclick = window.__varsnaPromptUnlock;
   $("btn-unlock-cancel").onclick = () => $("unlock-modal").classList.add("hidden");
@@ -542,11 +702,24 @@
   $("btn-unlock-confirm").onclick = async () => {
     const code = $("unlock-code-input").value.trim();
     if (!code) { $("unlock-error").textContent = "Enter the unlock code."; return; }
+    if (lockdown.unlockLockedUntil && Date.now() < lockdown.unlockLockedUntil) {
+      const wait = Math.ceil((lockdown.unlockLockedUntil - Date.now()) / 1000);
+      $("unlock-error").textContent = `Too many attempts. Try again in ${wait}s.`;
+      return;
+    }
+    if (lockdown.mode === "offline") {
+      if (OfflineExam && OfflineExam.verifyUnlock(lockdown.examCode, code)) {
+        deactivateLockdown("Unlocked (offline code)");
+      } else {
+        handleFailedUnlockAttempt("Incorrect teacher unlock code.");
+      }
+      return;
+    }
     if (lockdown.mode === "standalone" || !lockdown.serverUrl || !lockdown.studentId) {
       if (lockdown.localPin && code === String(lockdown.localPin).trim()) {
-        deactivateLockdown();
+        deactivateLockdown("Unlocked (local PIN)");
       } else {
-        $("unlock-error").textContent = "Incorrect Local PIN.";
+        handleFailedUnlockAttempt("Incorrect Local PIN.");
       }
       return;
     }
@@ -557,19 +730,41 @@
         body: JSON.stringify({ joinCode: lockdown.joinCode, studentId: lockdown.studentId, unlockCode: code }),
       });
       if (res.status === 404) {
-        // Teacher session expired or server restarted — don't trap the student forever.
-        deactivateLockdown();
+        deactivateLockdown("Unlocked (session expired)");
         return;
       }
       const data = await res.json();
       if (data.ok) {
-        deactivateLockdown();
+        deactivateLockdown("Unlocked (code)");
       } else {
         $("unlock-error").textContent = data.error || "Incorrect teacher unlock code.";
       }
     } catch (_) {
-      $("unlock-error").textContent = "Cannot reach teacher server right now. Reconnect to Wi-Fi and try again.";
+      // Offline fallback for live sessions: verify against server-supplied salted SHA-256 tag!
+      if (OfflineExam && lockdown.unlockSalt && lockdown.unlockTag) {
+        if (OfflineExam.verifyServerTag(lockdown.unlockSalt, lockdown.unlockTag, code)) {
+          deactivateLockdown("Unlocked offline (code)");
+        } else {
+          handleFailedUnlockAttempt("Incorrect teacher unlock code.");
+        }
+      } else {
+        $("unlock-error").textContent = "Cannot reach teacher server right now. Reconnect to Wi-Fi and try again.";
+      }
     }
+  };
+
+  // Turn-In Receipt modal buttons
+  $("btn-receipt-close").onclick = () => $("receipt-modal").classList.add("hidden");
+  $("btn-receipt-print").onclick = () => window.print();
+  $("btn-receipt-dl").onclick = () => {
+    if (!lastReceipt) return;
+    const blob = new Blob([JSON.stringify(lastReceipt, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    const safeName = (lastReceipt.studentName || "student").replace(/[^a-z0-9_-]/gi, "_");
+    a.download = `varsna-receipt-${safeName}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
   };
 
   function pickColor() {
@@ -2843,10 +3038,16 @@
   // Restore active student Test Lockdown Mode immediately across page refreshes!
   try {
     const savedLock = JSON.parse(localStorage.getItem(STUDENT_LOCK_KEY) || "null");
-    if (savedLock && savedLock.active && (savedLock.localPin || (savedLock.studentId && savedLock.joinCode))) {
+    if (savedLock && savedLock.active && (savedLock.examCode || savedLock.localPin || (savedLock.studentId && savedLock.joinCode))) {
       const isRefresh = Boolean(savedLock.hasEntered);
-      if (isRefresh && savedLock.mode === "teacher" && savedLock.studentId) {
+      if (isRefresh && savedLock.mode !== "standalone") {
         savedLock.focusLostCount = (savedLock.focusLostCount || 0) + 1;
+        savedLock.violationLog = Array.isArray(savedLock.violationLog) ? savedLock.violationLog : [];
+        savedLock.violationLog.push({
+          time: new Date().toISOString(),
+          elapsed: formatElapsed(Date.now() - (savedLock.startTime || Date.now())),
+          reason: "Refreshed page",
+        });
       }
       activateLockdown(savedLock, isRefresh);
     }
@@ -2855,8 +3056,7 @@
   // Auto-open Standalone Offline Test Mode modal when linked from /student?offlineTest=1
   if (new URLSearchParams(location.search).get("offlineTest") === "1" && !lockdown.active) {
     $("test-mode-type").value = "standalone";
-    $("teacher-fields").classList.add("hidden");
-    $("field-local-pin").classList.remove("hidden");
+    syncTestModeFields();
     $("test-modal").classList.remove("hidden");
   }
 })();
