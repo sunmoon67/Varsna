@@ -1,4 +1,4 @@
-const CACHE_NAME = "varsna-v13";
+const CACHE_NAME = "varsna-v14";
 const ASSETS = [
   "/",
   "/portal.html",
@@ -13,7 +13,6 @@ const ASSETS = [
   "/app.js",
   "/manifest.json",
   "/logo.jpg",
-  "/bg.jpg",
 ];
 
 self.addEventListener("install", (event) => {
