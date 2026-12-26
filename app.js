@@ -1759,9 +1759,9 @@
           if (e.key === "Enter") {
             e.preventDefault();
             pushUndo();
-            const idx = items.findIndex((x) => x.id === item.id);
-            const blank = makeItem({ type: "expr", expr: "", folderId: item.folderId });
-            items.splice(idx + 1, 0, blank);
+            const last = items[items.length - 1];
+            const blank = makeItem({ type: "expr", expr: "", folderId: last ? last.folderId : null });
+            items.push(blank);
             focusedItemId = blank.id;
             renderExpressionList();
             focusExprInput(blank.id);
