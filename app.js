@@ -984,7 +984,6 @@
             continue;
           }
           info.result = M.evalNode(parsed.ast, {}, evalCtx);
-          if (item.visible && !isFolderHidden(item)) renderItems.push({ item, parsed });
         } else if (
           parsed.kind === "histogram" || parsed.kind === "boxplot" || parsed.kind === "dotplot" ||
           parsed.kind === "normaldist" || parsed.kind === "tdist" || parsed.kind === "binomialdist" ||
@@ -1189,7 +1188,7 @@
     } else if (info.kind === "integral_area" && info.result !== null) {
       const res = document.createElement("span");
       res.className = "expr-result";
-      res.textContent = `∫ = ${M.formatNumber(info.result, 6)}`;
+      res.textContent = `= ${M.formatNumber(info.result, 6)}`;
       metaEl.appendChild(res);
     } else if (
       (info.kind === "normaldist" || info.kind === "tdist" || info.kind === "binomialdist" ||
