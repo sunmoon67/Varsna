@@ -190,6 +190,7 @@
   let angleMode = "rad";
   let theme = "light";
   let focusedItemId = null;
+  let focusedSubInputEl = null;
   let activeStyleItemId = null;
   let tableCounter = 1;
   let activeKeypadTab = "main";
@@ -817,6 +818,7 @@
       showResiduals: Boolean(spec.showResiduals),
       tMin: spec.tMin ?? 0,
       tMax: spec.tMax ?? Math.PI * 2,
+      integral: spec.integral ? Object.assign({ lo: "", hi: "", body: "", v: "x" }, spec.integral) : null,
       slider: spec.slider ? Object.assign({ min: -10, max: 10, step: 0.1, playing: false, dir: 1 }, spec.slider) : null,
       folderId: spec.folderId || null,
     };
@@ -1640,6 +1642,153 @@
             body.appendChild(card);
           }
         }
+      } else if (item.integral) {
+        // Visual Desmos Integral Row: ∫ [hi/lo] [integrand] d[var]
+        const wrap = document.createElement("div");
+        wrap.className = "desmos-int-wrap";
+
+        const glyph = document.createElement("span");
+        glyph.className = "int-glyph";
+        glyph.textContent = "∫";
+
+        const boundsCol = document.createElement("div");
+        boundsCol.className = "int-bounds";
+
+        const hiInp = document.createElement("input");
+        hiInp.className = "int-bound-inp";
+        hiInp.type = "text";
+        hiInp.placeholder = "b";
+        hiInp.value = item.integral.hi;
+        hiInp.title = "Upper bound";
+        hiInp.dataset.intPart = "hi";
+
+        const loInp = document.createElement("input");
+        loInp.className = "int-bound-inp";
+        loInp.type = "text";
+        loInp.placeholder = "a";
+        loInp.value = item.integral.lo;
+        loInp.title = "Lower bound";
+        loInp.dataset.intPart = "lo";
+        loInp.dataset.input = item.id;
+
+        boundsCol.append(hiInp, loInp);
+
+        const bodyInp = document.createElement("input");
+        bodyInp.className = "int-body-inp";
+        bodyInp.type = "text";
+        bodyInp.placeholder = "function, e.g. sin(x)";
+        bodyInp.value = item.integral.body;
+        bodyInp.dataset.intPart = "body";
+
+        const diffWrap = document.createElement("span");
+        diffWrap.className = "int-diff";
+        const dLbl = document.createElement("span");
+        dLbl.textContent = "d";
+        const varInp = document.createElement("input");
+        varInp.className = "int-var-inp";
+        varInp.type = "text";
+        varInp.maxLength = 6;
+        varInp.value = item.integral.v || "x";
+        varInp.title = "Variable of integration";
+        varInp.dataset.intPart = "v";
+        diffWrap.append(dLbl, varInp);
+
+        const syncIntExpr = () => {
+          const lo = item.integral.lo.trim();
+          const hi = item.integral.hi.trim();
+          const body = item.integral.body.trim();
+          const v = (item.integral.v || "x").trim() || "x";
+          item.expr = (lo && hi && body) ? `int(${body}, ${v}, ${lo}, ${hi})` : "";
+          recomputeAll();
+          updateMetaForItem(item, metaEl);
+          requestDraw();
+          saveToStorage();
+        };
+
+        const applyQuickSymbols = (el) => {
+          let val = el.value;
+          let caret = el.selectionStart ?? val.length;
+          let before = val.slice(0, caret);
+          const after = val.slice(caret);
+          const reps = [
+            [/<=$/, "≤"], [/>=$/, "≥"], [/!=$/, "≠"],
+            [/(^|[^a-zA-Z])pi$/, "$1π"], [/(^|[^a-zA-Z])theta$/, "$1θ"],
+            [/(^|[^a-zA-Z])tau$/, "$1τ"], [/(^|[^a-zA-Z])inf$/, "$1∞"],
+            [/\bsqrt\($/, "√("],
+          ];
+          for (const [re, rep] of reps) {
+            if (re.test(before)) {
+              before = before.replace(re, rep);
+              el.value = before + after;
+              el.setSelectionRange(before.length, before.length);
+              break;
+            }
+          }
+        };
+
+        const wirePart = (el, key, prevEl, nextEl) => {
+          el.spellcheck = false;
+          el.autocomplete = "off";
+          el.onfocus = () => {
+            focusedItemId = item.id;
+            focusedSubInputEl = el;
+            document.querySelectorAll(".expr-row").forEach((r) => r.classList.toggle("focused", r.dataset.id === item.id));
+          };
+          el.oninput = () => {
+            if (key !== "v") applyQuickSymbols(el);
+            item.integral[key] = el.value;
+            syncIntExpr();
+          };
+          el.onkeydown = (e) => {
+            if (e.key === "Tab" && !e.shiftKey && nextEl) {
+              e.preventDefault();
+              nextEl.focus();
+            } else if (e.key === "Tab" && e.shiftKey && prevEl) {
+              e.preventDefault();
+              prevEl.focus();
+            } else if (e.key === "ArrowUp" && key === "lo") {
+              e.preventDefault();
+              hiInp.focus();
+            } else if (e.key === "ArrowDown" && key === "hi") {
+              e.preventDefault();
+              loInp.focus();
+            } else if (e.key === "ArrowRight" && el.selectionStart === el.value.length && nextEl) {
+              e.preventDefault();
+              nextEl.focus();
+            } else if (e.key === "ArrowLeft" && el.selectionStart === 0 && prevEl) {
+              e.preventDefault();
+              prevEl.focus();
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              pushUndo();
+              const last = items[items.length - 1];
+              const blank = makeItem({ type: "expr", expr: "", folderId: last ? last.folderId : null });
+              items.push(blank);
+              focusedItemId = blank.id;
+              renderExpressionList();
+              focusExprInput(blank.id);
+              saveToStorage();
+            } else if (e.key === "Backspace" && !item.integral.lo && !item.integral.hi && !item.integral.body) {
+              e.preventDefault();
+              item.integral = null;
+              item.expr = "";
+              renderExpressionList();
+              focusExprInput(item.id);
+              saveToStorage();
+            }
+          };
+        };
+
+        wirePart(loInp, "lo", null, hiInp);
+        wirePart(hiInp, "hi", loInp, bodyInp);
+        wirePart(bodyInp, "body", hiInp, varInp);
+        wirePart(varInp, "v", bodyInp, null);
+
+        wrap.append(glyph, boundsCol, bodyInp, diffWrap);
+        const line = document.createElement("div");
+        line.className = "expr-input-line";
+        line.appendChild(wrap);
+        body.appendChild(line);
       } else {
         // Standard Expression row
         const line = document.createElement("div");
@@ -1655,6 +1804,7 @@
 
         input.onfocus = () => {
           focusedItemId = item.id;
+          focusedSubInputEl = input;
           document.querySelectorAll(".expr-row").forEach((el) => el.classList.toggle("focused", el.dataset.id === item.id));
         };
 
@@ -1663,7 +1813,7 @@
         };
 
         input.oninput = () => {
-          // ── Desmos-style Instant Row Conversions (table, note, folder) ──
+          // ── Desmos-style Instant Row Conversions (table, note, folder, int) ──
           const rawTrim = input.value.trim().toLowerCase();
           if (rawTrim === "table" || rawTrim === "note" || rawTrim === "folder") {
             pushUndo();
@@ -1674,6 +1824,20 @@
             hideAutocomplete();
             recomputeAll();
             renderExpressionList();
+            requestDraw();
+            saveToStorage();
+            return;
+          }
+          if (rawTrim === "int" || rawTrim === "int(") {
+            pushUndo();
+            item.integral = { lo: "", hi: "", body: "", v: "x" };
+            item.expr = "";
+            focusedItemId = item.id;
+            hideAutocomplete();
+            recomputeAll();
+            renderExpressionList();
+            const loEl = document.querySelector(`.expr-row[data-id="${item.id}"] [data-int-part="lo"]`);
+            if (loEl) { loEl.focus(); focusedSubInputEl = loEl; }
             requestDraw();
             saveToStorage();
             return;
@@ -2070,7 +2234,7 @@
 
   // ── Desmos-Style Smart Autocomplete Popup (Graphing Calculator only) ────
   const AUTOCOMPLETE_ENTRIES = [
-    { key: "int", insert: "∫(0, pi, sin(x) dx)", desc: "Integral ∫(a, b, f(x) dx)" },
+    { key: "int", action: "integral", desc: "Definite Integral ∫ (with bound slots)" },
     { key: "sum", insert: "∑(k=1, 10, ", desc: "Summation ∑" },
     { key: "prod", insert: "∏(k=1, 5, ", desc: "Product ∏" },
     { key: "deriv", insert: "d/dx(", desc: "Derivative d/dx" },
@@ -2187,6 +2351,12 @@
   }
 
   function applyAutocomplete(entry, input, item) {
+    if (entry.action === "integral") {
+      focusedItemId = item.id;
+      hideAutocomplete();
+      openVisualIntegralInCurrentRow();
+      return;
+    }
     if (entry.action) {
       pushUndo();
       const idx = items.findIndex((x) => x.id === item.id);
@@ -2308,7 +2478,7 @@
     { title: "LIST OPERATIONS", items: ["repeat(", "join(", "sort(", "shuffle(", "unique("] },
     { title: "VISUALIZATIONS", items: ["histogram(", "dotplot(", "boxplot("] },
     { title: "PROBABILITY DISTRIBUTIONS", items: ["normaldist(0, 1, -1, 1)", "tdist(10, -2, 2)", "chisqdist(4, 0, 9.49)", "uniformdist(0, 10, 2, 6)", "binomialdist(10, 0.5, 4, 7)", "poissondist(4, 2, 6)"] },
-    { title: "CALCULUS", items: ["int(sin(x), x, 0, pi)", "d/dx(", "sum(k=1, 10, ", "prod(k=1, 5, "] },
+    { title: "CALCULUS", items: ["__VISUAL_INT__", "d/dx(", "sum(k=1, 10, ", "prod(k=1, 5, "] },
     { title: "HYPERBOLIC TRIG FUNCTIONS", items: ["sinh(", "cosh(", "tanh(", "csch(", "sech(", "coth("] },
     { title: "NUMBER THEORY", items: ["lcm(", "gcd(", "mod(", "ceil(", "floor(", "round(", "sign(", "nPr(", "nCr("] },
     { title: "GEOMETRY", items: ["distance(", "midpoint(", "polygon("] },
@@ -2365,12 +2535,16 @@
       g.className = "fn-cat-grid";
       for (const ins of cat.items) {
         const b = document.createElement("button");
-        const cleanLabel = ins.split("(")[0].replace("[[1,2],[3,4]]", "[[…]]");
+        const cleanLabel = ins === "__VISUAL_INT__" ? "∫" : ins.split("(")[0].replace("[[1,2],[3,4]]", "[[…]]");
         b.textContent = cleanLabel;
-        b.title = ins;
+        b.title = ins === "__VISUAL_INT__" ? "Definite Integral ∫" : ins;
         b.onmousedown = (e) => e.preventDefault();
         b.onclick = () => {
-          handleKeypadPress({ ins });
+          if (ins === "__VISUAL_INT__") {
+            openVisualIntegralInCurrentRow();
+          } else {
+            handleKeypadPress({ ins });
+          }
           funcsPop.classList.add("hidden");
         };
         g.appendChild(b);
@@ -2378,6 +2552,24 @@
       sec.append(ttl, g);
       funcsPop.appendChild(sec);
     }
+  }
+
+  function openVisualIntegralInCurrentRow() {
+    let target = items.find((x) => x.id === focusedItemId && x.type === "expr");
+    if (!target) {
+      target = makeItem({ type: "expr", expr: "" });
+      items.push(target);
+      focusedItemId = target.id;
+    }
+    pushUndo();
+    target.integral = { lo: "", hi: "", body: "", v: "x" };
+    target.expr = "";
+    recomputeAll();
+    renderExpressionList();
+    const loEl = document.querySelector(`.expr-row[data-id="${target.id}"] [data-int-part="lo"]`);
+    if (loEl) { loEl.focus(); focusedSubInputEl = loEl; }
+    requestDraw();
+    saveToStorage();
   }
 
   function handleKeypadPress(k) {
@@ -2396,7 +2588,10 @@
       const first = items.find((x) => x.type === "expr");
       if (first) focusExprInput(first.id);
     }
-    const input = document.querySelector(`[data-input="${focusedItemId}"]`);
+    const rowInput = document.querySelector(`[data-input="${focusedItemId}"]`);
+    const input = (focusedSubInputEl && document.body.contains(focusedSubInputEl) && focusedSubInputEl.closest(`[data-id="${focusedItemId}"]`))
+      ? focusedSubInputEl
+      : rowInput;
     if (!input) return;
 
     const start = input.selectionStart ?? input.value.length;
@@ -2839,7 +3034,7 @@
         const kind = btn.dataset.add;
         let created;
         if (kind === "integral") {
-          created = makeItem({ type: "expr", expr: "int(sin(x), 0, pi)" });
+          created = makeItem({ type: "expr", expr: "int(sin(x), x, 0, pi)", integral: { lo: "0", hi: "π", body: "sin(x)", v: "x" } });
         } else if (kind === "histogram") {
           created = makeItem({ type: "expr", expr: "histogram([1,2,2,3,3,3,4,4,5,6], 1)" });
         } else if (kind === "boxplot") {
@@ -2990,14 +3185,18 @@
     e.stopPropagation();
     $("functions-popover").classList.toggle("hidden");
   };
+  const getActiveInput = () =>
+    (focusedSubInputEl && document.body.contains(focusedSubInputEl) && focusedSubInputEl.closest(`[data-id="${focusedItemId}"]`))
+      ? focusedSubInputEl
+      : document.querySelector(`[data-input="${focusedItemId}"]`);
   $("kp-left").onmousedown = (e) => e.preventDefault();
   $("kp-left").onclick = () => {
-    const inp = document.querySelector(`[data-input="${focusedItemId}"]`);
+    const inp = getActiveInput();
     if (inp) { const p = Math.max(0, inp.selectionStart - 1); inp.focus(); inp.setSelectionRange(p, p); }
   };
   $("kp-right").onmousedown = (e) => e.preventDefault();
   $("kp-right").onclick = () => {
-    const inp = document.querySelector(`[data-input="${focusedItemId}"]`);
+    const inp = getActiveInput();
     if (inp) { const p = Math.min(inp.value.length, inp.selectionEnd + 1); inp.focus(); inp.setSelectionRange(p, p); }
   };
   $("kp-back").onmousedown = (e) => e.preventDefault();

@@ -412,6 +412,92 @@ html, body {
   gap: 4px;
 }
 
+/* Visual Desmos Integral Widget (∫ with stacked upper/lower bound slots + d[var]) */
+.desmos-int-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+}
+
+.int-glyph {
+  font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
+  font-size: 32px;
+  line-height: 1;
+  color: var(--text);
+  user-select: none;
+  margin-right: 1px;
+}
+
+.int-bounds {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+}
+
+.int-bound-inp {
+  width: 44px;
+  height: 20px;
+  padding: 1px 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface-alt);
+  color: var(--text);
+  font-family: "Cambria Math", Georgia, serif;
+  font-size: 12.5px;
+  text-align: center;
+  outline: none;
+}
+
+.int-bound-inp:focus,
+.int-body-inp:focus,
+.int-var-inp:focus {
+  border-color: #2f72dc;
+  background: var(--surface);
+}
+
+.int-body-inp {
+  flex: 1;
+  min-width: 60px;
+  height: 30px;
+  padding: 3px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface-alt);
+  color: var(--text);
+  font-family: "Cambria Math", Georgia, serif;
+  font-size: 15px;
+  outline: none;
+}
+
+.int-diff {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-family: "Cambria Math", Georgia, serif;
+  font-style: italic;
+  font-size: 16px;
+  color: var(--text);
+}
+
+.int-var-inp {
+  width: 26px;
+  height: 26px;
+  padding: 1px 3px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface-alt);
+  color: var(--text);
+  font-family: "Cambria Math", Georgia, serif;
+  font-style: italic;
+  font-size: 14.5px;
+  text-align: center;
+  outline: none;
+}
+
 .expr-input {
   flex: 1;
   min-width: 0;
