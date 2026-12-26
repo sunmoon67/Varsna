@@ -17,12 +17,6 @@
 
 ---
 
-<p align="center">
-  <img src="bg.jpg" alt="Custom digitized geometric artwork created for Varsna" width="100%" />
-  <br />
-  <sub><em>Original digitized Kandinsky-inspired artwork created by the author.</em></sub>
-</p>
-
 ## Why Varsna?
 
 | Feature | Varsna |
