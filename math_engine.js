@@ -454,8 +454,8 @@
     "gcd", "lcm", "nCr", "nPr", "ncr", "npr", "gamma",
     "min", "max", "clamp", "hypot",
     "mean", "median", "stdev", "stdevp", "var", "varp",
-    "total", "length", "sort", "join", "quantile", "corr", "cov",
-    "unique", "reverse", "cumsum",
+    "total", "length", "sort", "join", "quantile", "quartile", "corr", "cov", "covp",
+    "unique", "reverse", "cumsum", "repeat", "shuffle",
     "iqr", "mad", "erf", "zscore",
     "isprime", "factors", "primefactors",
     "normalpdf", "normalcdf", "invnorm",
@@ -466,7 +466,7 @@
     "exppdf", "expcdf",
     "chi2pdf", "chi2cdf",
     "histogram", "boxplot", "dotplot",
-    "normaldist", "tdist", "binomialdist", "poissondist", "uniformdist", "expdist", "chi2dist",
+    "normaldist", "tdist", "binomialdist", "poissondist", "uniformdist", "expdist", "chi2dist", "chisqdist",
     "ztest", "ttest", "zinterval", "tinterval", "propztest", "propzinterval", "chi2gof",
     "matrix", "identity", "det", "inv", "transpose", "rref", "trace", "dims", "dot", "cross",
     "distance", "midpoint", "slope", "angle", "polygon", "segment", "circle", "vector",
@@ -566,8 +566,8 @@
 
   const LIST_REDUCING_FUNCS = new Set([
     "min", "max", "mean", "median", "stdev", "stdevp", "var", "varp",
-    "total", "length", "sort", "join", "quantile", "corr", "cov", "iqr", "mad",
-    "unique", "reverse", "cumsum", "factors", "primefactors",
+    "total", "length", "sort", "join", "quantile", "quartile", "corr", "cov", "covp", "iqr", "mad",
+    "unique", "reverse", "cumsum", "repeat", "shuffle", "factors", "primefactors",
     "matrix", "det", "inv", "transpose", "rref", "trace", "dims", "dot", "cross",
     "distance", "midpoint", "slope", "angle", "polygon", "segment", "circle", "vector",
     "ztest", "ttest", "zinterval", "tinterval", "propztest", "propzinterval", "chi2gof",
@@ -598,8 +598,39 @@
         return out;
       }
       case "quantile": return statQuantile(toList(args[0]), args[1]);
+      case "quartile": {
+        const k = Number(args[1]);
+        if (!Number.isFinite(k) || k < 0 || k > 4) return NaN;
+        return statQuantile(toList(args[0]), k / 4);
+      }
       case "corr": return statCorr(toList(args[0]), toList(args[1]));
       case "cov": return statCov(toList(args[0]), toList(args[1]));
+      case "covp": {
+        const a = toList(args[0]), b = toList(args[1]);
+        const n = Math.min(a.length, b.length);
+        if (n < 1) return NaN;
+        const ma = statMean(a.slice(0, n)), mb = statMean(b.slice(0, n));
+        let s = 0;
+        for (let i = 0; i < n; i++) s += (a[i] - ma) * (b[i] - mb);
+        return s / n;
+      }
+      case "repeat": {
+        const count = Math.max(0, Math.min(500, Math.round(Number(args[1]))));
+        if (Array.isArray(args[0])) {
+          const out = [];
+          for (let i = 0; i < count && out.length < 500; i++) out.push(...args[0]);
+          return out.slice(0, 500);
+        }
+        return new Array(count).fill(args[0]);
+      }
+      case "shuffle": {
+        const arr = toList(args[0]).slice();
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+        }
+        return arr;
+      }
       case "iqr": return statIqr(flattenNums(args));
       case "mad": return statMad(flattenNums(args));
       case "unique": return [...new Set(flattenNums(args))];
@@ -2166,9 +2197,10 @@
       }
       if (
         ast.name === "normaldist" || ast.name === "tdist" || ast.name === "binomialdist" ||
-        ast.name === "poissondist" || ast.name === "uniformdist" || ast.name === "expdist" || ast.name === "chi2dist"
+        ast.name === "poissondist" || ast.name === "uniformdist" || ast.name === "expdist" ||
+        ast.name === "chi2dist" || ast.name === "chisqdist"
       ) {
-        return { kind: ast.name, args: ast.args, restrictionAst, raw };
+        return { kind: ast.name === "chisqdist" ? "chi2dist" : ast.name, args: ast.args, restrictionAst, raw };
       }
       if (ast.name === "polygon" || ast.name === "segment" || ast.name === "circle" || ast.name === "vector") {
         return { kind: "geometry", ast, restrictionAst, raw };
