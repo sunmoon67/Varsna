@@ -527,7 +527,7 @@
   }
 
   let hasUnsavedChanges = false;
-  let lastSavedSnap = "";
+  let savedViaButton = false;
 
   function hasAnyGraphContent() {
     return items.some((it) => {
@@ -543,15 +543,11 @@
     if (lockdown.active) {
       persistStudentLockdown();
       e.preventDefault();
-      e.returnValue = "Test Lockdown Mode is active. Teacher unlock code required.";
-      return;
+      return (e.returnValue = "Test Lockdown Mode is active. Teacher unlock code required.");
     }
-    if (hasUnsavedChanges || hasAnyGraphContent()) {
-      const snap = snapshot();
-      if (snap !== lastSavedSnap) {
-        e.preventDefault();
-        e.returnValue = "";
-      }
+    if (!savedViaButton && (hasUnsavedChanges || hasAnyGraphContent())) {
+      e.preventDefault();
+      return (e.returnValue = "Changes you made may not be saved.");
     }
   });
 
@@ -897,6 +893,7 @@
 
   function saveToStorage() {
     hasUnsavedChanges = true;
+    savedViaButton = false;
     try {
       localStorage.setItem(STORAGE_KEY, snapshot());
     } catch (_) {}
@@ -2979,7 +2976,7 @@
     a.download = `${(graphTitleEl.value || "graph").replace(/[^a-z0-9_-]+/gi, "_")}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
-    lastSavedSnap = snap;
+    savedViaButton = true;
     hasUnsavedChanges = false;
   };
 
@@ -3016,6 +3013,8 @@
     renderExpressionList();
     requestDraw();
     saveToStorage();
+    hasUnsavedChanges = false;
+    savedViaButton = true;
   };
 
   $("btn-zoom-in").onclick = () => zoomAt(renderer.width / 2, renderer.height / 2, 0.85, true);
@@ -3212,8 +3211,8 @@
     undoStack.length = 0;
   }
   updateUndoRedoButtons();
-  lastSavedSnap = snapshot();
   hasUnsavedChanges = false;
+  savedViaButton = false;
 
   // Restore active student Test Lockdown Mode immediately across page refreshes!
   try {
