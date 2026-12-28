@@ -206,8 +206,8 @@
         axis: dark ? "rgba(255,255,255,0.72)" : "rgba(0,0,0,0.72)",
         label: dark ? "#d8dde8" : "#22252c",
         labelBg: dark ? "rgba(20,22,28,0.84)" : "rgba(255,255,255,0.86)",
-        keyDot: dark ? "#9aa3b2" : "#777c85",
-        keyDotActive: dark ? "#e5e7eb" : "#1f2937",
+        keyDot: dark ? "#f1f5f9" : "#111827",
+        keyDotActive: dark ? "#ffffff" : "#000000",
         tooltipBg: dark ? "#222633" : "#1f2430",
         tooltipFg: "#ffffff",
       };
@@ -1334,9 +1334,9 @@
         const sx = this.xToScreen(kp.x), sy = this.yToScreen(kp.y);
         const isHover = this.hoverKeyPoint && this.hoverKeyPoint.key === kp.key;
         const isPinned = this.pinnedPoints.has(kp.key);
-        ctx.beginPath(); ctx.arc(sx, sy, isHover || isPinned ? 5.5 : 3.6, 0, Math.PI * 2);
+        ctx.beginPath(); ctx.arc(sx, sy, isHover || isPinned ? 6.2 : 4.6, 0, Math.PI * 2);
         ctx.fillStyle = isHover || isPinned ? pal.keyDotActive : pal.keyDot;
-        ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = pal.bg; ctx.stroke();
+        ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = pal.bg; ctx.stroke();
         if (isPinned || isHover) {
           const tip = isHover ? `${formatCoord(kp.x, kp.y)} · ${kp.label}` : formatCoord(kp.x, kp.y);
           this._drawTooltip(ctx, sx, sy, tip, pal, isPinned ? kp.color : null);
