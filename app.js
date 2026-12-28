@@ -2617,7 +2617,7 @@
 
   canvas.addEventListener("dblclick", (e) => {
     const rect = canvas.getBoundingClientRect();
-    zoomAt(e.clientX - rect.left, e.clientY - rect.top, 0.55, true);
+    zoomAt(e.clientX - rect.left, e.clientY - rect.top, 0.72, true);
   });
 
   canvas.addEventListener("mousedown", (e) => {
@@ -2801,7 +2801,10 @@
     const rect = canvas.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
-    const factor = e.deltaY > 0 ? 1.12 : 1 / 1.12;
+    // Scale gently with deltaY so MacBook trackpads feel smooth & precise instead of jumping!
+    const delta = e.deltaMode === 1 ? e.deltaY * 18 : e.deltaMode === 2 ? e.deltaY * 120 : e.deltaY;
+    const clamped = Math.max(-100, Math.min(100, delta));
+    const factor = Math.exp(clamped * 0.0014);
     zoomAt(sx, sy, factor);
   }, { passive: false });
 
@@ -2838,7 +2841,7 @@
       if (touchState.dist > 10 && dist > 10) {
         const cx = ((e.touches[0].clientX + e.touches[1].clientX) / 2) - rect.left;
         const cy = ((e.touches[0].clientY + e.touches[1].clientY) / 2) - rect.top;
-        zoomAt(cx, cy, touchState.dist / dist);
+        zoomAt(cx, cy, Math.pow(touchState.dist / dist, 0.75));
         touchState.dist = dist;
       }
     }
@@ -2989,8 +2992,8 @@
     saveToStorage();
   };
 
-  $("btn-zoom-in").onclick = () => zoomAt(renderer.width / 2, renderer.height / 2, 0.72, true);
-  $("btn-zoom-out").onclick = () => zoomAt(renderer.width / 2, renderer.height / 2, 1.38, true);
+  $("btn-zoom-in").onclick = () => zoomAt(renderer.width / 2, renderer.height / 2, 0.85, true);
+  $("btn-zoom-out").onclick = () => zoomAt(renderer.width / 2, renderer.height / 2, 1.18, true);
   $("btn-home").onclick = () => {
     const target = { xMin: -10, xMax: 10, yMin: -7, yMax: 7 };
     const desiredYSpan = (target.xMax - target.xMin) * (renderer.height / Math.max(1, renderer.width));
