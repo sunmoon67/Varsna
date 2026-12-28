@@ -817,6 +817,7 @@
       connectPoints: Boolean(spec.connectPoints),
       showLabel: Boolean(spec.showLabel),
       showResiduals: Boolean(spec.showResiduals),
+      showFraction: Boolean(spec.showFraction),
       tMin: spec.tMin ?? 0,
       tMax: spec.tMax ?? Math.PI * 2,
       mathTree: spec.mathTree ? JSON.parse(JSON.stringify(spec.mathTree)) : null,
@@ -1162,10 +1163,37 @@
     const info = evalCache.byId[item.id];
     if (!info || info.kind === "empty") return;
 
-    const setInlineAnswer = (txt) => {
+    const setInlineAnswer = (txt, numericVal = null) => {
       if (inlineEl) {
-        inlineEl.innerHTML = `<span>=</span><span class="ans-pill"></span>`;
-        inlineEl.querySelector(".ans-pill").textContent = txt;
+        const frac = (typeof numericVal === "number" && M.toFraction) ? M.toFraction(numericVal) : null;
+        const eq = document.createElement("span");
+        eq.textContent = "=";
+        const pill = document.createElement("span");
+        pill.className = "ans-pill";
+        if (frac && item.showFraction) {
+          const sign = frac.num < 0 ? "−" : "";
+          const absN = Math.abs(frac.num);
+          pill.innerHTML = `<span class="ans-frac">${sign}<span class="af-stack"><span>${absN}</span><span class="af-bar"></span><span>${frac.den}</span></span></span>`;
+          pill.title = `${txt} (click fraction button to switch to decimal)`;
+        } else {
+          pill.textContent = txt;
+          if (frac) pill.title = `${frac.text} (click fraction button to convert)`;
+        }
+        inlineEl.append(eq, pill);
+        if (frac) {
+          const fBtn = document.createElement("button");
+          fBtn.className = "frac-toggle-btn" + (item.showFraction ? " active" : "");
+          fBtn.title = item.showFraction ? "Show as decimal" : `Convert to fraction (${frac.text})`;
+          fBtn.innerHTML = `<span class="af-stack"><span>a</span><span class="af-bar"></span><span>b</span></span>`;
+          fBtn.onmousedown = (e) => e.preventDefault();
+          fBtn.onclick = (e) => {
+            e.stopPropagation();
+            item.showFraction = !item.showFraction;
+            updateRowMeta(item);
+            saveToStorage();
+          };
+          inlineEl.appendChild(fBtn);
+        }
       } else {
         const res = document.createElement("span");
         res.className = "expr-result";
@@ -1203,10 +1231,10 @@
       } else if (info.result && info.result.__point) {
         setInlineAnswer(`(${M.formatNumber(info.result.x, 4)}, ${M.formatNumber(info.result.y, 4)})`);
       } else {
-        setInlineAnswer(formatResultValue(info.result));
+        setInlineAnswer(formatResultValue(info.result), typeof info.result === "number" ? info.result : null);
       }
     } else if (info.kind === "integral_area" && info.result !== null) {
-      setInlineAnswer(M.formatNumber(info.result, 6));
+      setInlineAnswer(M.formatNumber(info.result, 6), info.result);
     } else if (
       (info.kind === "normaldist" || info.kind === "tdist" || info.kind === "binomialdist" ||
        info.kind === "poissondist" || info.kind === "uniformdist" || info.kind === "expdist" || info.kind === "chi2dist") &&
@@ -1217,7 +1245,7 @@
       res.textContent = `P = ${M.formatNumber(info.result, 5)} (${(info.result * 100).toFixed(2)}%)`;
       metaEl.appendChild(res);
     } else if (info.kind === "var_assign" && info.result !== null) {
-      setInlineAnswer(formatResultValue(info.result));
+      setInlineAnswer(formatResultValue(info.result), typeof info.result === "number" ? info.result : null);
     } else if (info.regression) {
       const card = document.createElement("div");
       card.className = "desmos-reg-card";

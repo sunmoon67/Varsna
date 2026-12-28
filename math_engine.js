@@ -2488,6 +2488,43 @@
     return String(fixed);
   }
 
+  // Convert a finite decimal to its simplest rational fraction p/q via continued fractions.
+  // Returns { num, den, text } or null for integers / non-finite / irrationals.
+  function toFraction(val, maxDen = 10000, tol = 1e-6) {
+    if (typeof val !== "number" || !Number.isFinite(val)) return null;
+    if (Math.abs(val) > 1e7 || Math.abs(val) < 1e-9) return null;
+    const sign = val < 0 ? -1 : 1;
+    const x0 = Math.abs(val);
+    if (Math.abs(x0 - Math.round(x0)) < tol) return null;
+
+    let x = x0;
+    let h1 = 1, h2 = 0, k1 = 0, k2 = 1;
+    let best = null;
+    for (let iter = 0; iter < 32; iter++) {
+      const a = Math.floor(x);
+      const h = a * h1 + h2;
+      const k = a * k1 + k2;
+      if (k > maxDen) break;
+      const err = Math.abs(x0 - h / k);
+      const effTol = k <= 99 ? tol : 1e-10;
+      if (k >= 2 && err <= effTol) {
+        best = { num: sign * h, den: k };
+        break;
+      }
+      const rem = x - a;
+      if (rem < 1e-12) break;
+      x = 1 / rem;
+      h2 = h1; h1 = h;
+      k2 = k1; k1 = k;
+    }
+    if (!best) return null;
+    const g = gcd(Math.abs(best.num), best.den) || 1;
+    const num = best.num / g;
+    const den = best.den / g;
+    if (den <= 1) return null;
+    return { num, den, text: `${num}/${den}` };
+  }
+
   global.MathEngine = {
     CONSTANTS,
     BUILTIN_FUNCS,
@@ -2499,6 +2536,7 @@
     evalNode,
     symbolicDerivative,
     astToString,
+    toFraction,
     numericDeriv,
     integrate,
     solveRegression,

@@ -694,6 +694,62 @@ html, body {
   text-align: center;
 }
 
+.ans-frac {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  vertical-align: middle;
+}
+
+.af-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.05;
+  font-size: 12px;
+}
+
+.af-bar {
+  width: 100%;
+  min-width: 10px;
+  height: 1.2px;
+  background: currentColor;
+  margin: 1px 0;
+}
+
+.frac-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 28px;
+  padding: 1px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: "Cambria Math", Georgia, serif;
+  font-style: italic;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.frac-toggle-btn .af-stack {
+  font-size: 9.5px;
+  line-height: 0.95;
+}
+
+.frac-toggle-btn:hover {
+  border-color: #2f72dc;
+  color: #2f72dc;
+}
+
+.frac-toggle-btn.active {
+  background: #2f72dc;
+  border-color: #2f72dc;
+  color: #fff;
+}
+
 /* ── Varsna MathEditor (MathQuill-style visual equation editing) ────────── */
 .mq-field {
   flex: 1;
