@@ -216,7 +216,7 @@
         const body = serializeItems(n.body).trim();
         const v = serializeItems(n.v).trim() || "x";
         if (lo && hi && body) {
-          s += `int(${body}, ${v}, ${lo}, ${hi})`;
+          s += `int((${body}), ${v}, ${lo}, ${hi})`;
         } else {
           // Incomplete integral — emit empty so no bogus error flashes while filling slots.
           return "";
@@ -894,7 +894,9 @@
           bounds.className = "mq-int-bounds";
           bounds.appendChild(this.renderArray(item, "hi", pathSoFar.concat([{ node: item, key: "hi", parentIdx: i }]), "mq-bound mq-hi"));
           bounds.appendChild(this.renderArray(item, "lo", pathSoFar.concat([{ node: item, key: "lo", parentIdx: i }]), "mq-bound mq-lo"));
+          const ilp = document.createElement("span"); ilp.className = "mq-ch"; ilp.textContent = "(";
           const bodyEl = this.renderArray(item, "body", pathSoFar.concat([{ node: item, key: "body", parentIdx: i }]), "mq-int-body");
+          const irp = document.createElement("span"); irp.className = "mq-ch"; irp.textContent = ")";
           const diff = document.createElement("span");
           diff.className = "mq-int-diff";
           const dCh = document.createElement("span");
@@ -902,7 +904,7 @@
           dCh.textContent = "d";
           diff.appendChild(dCh);
           diff.appendChild(this.renderArray(item, "v", pathSoFar.concat([{ node: item, key: "v", parentIdx: i }]), "mq-int-var"));
-          el.append(g, bounds, bodyEl, diff);
+          el.append(g, bounds, ilp, bodyEl, irp, diff);
           span.appendChild(el);
         } else if (item.t === "deriv") {
           const el = document.createElement("span");
