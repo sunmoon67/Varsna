@@ -298,7 +298,7 @@
       }
 
       if (this.options.showNumbers) {
-        const fontSize = this.options.projector ? 14 : 11.5;
+        const fontSize = this.options.projector ? 15.5 : 13;
         ctx.font = `${this.options.projector ? "600" : "500"} ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
@@ -341,7 +341,7 @@
       }
 
       if (this.options.xLabel || this.options.yLabel) {
-        ctx.font = `italic 600 ${this.options.projector ? 15 : 13}px Georgia, "Times New Roman", serif`;
+        ctx.font = `italic 600 ${this.options.projector ? 16.5 : 14.5}px Georgia, "Times New Roman", serif`;
         ctx.fillStyle = pal.label;
         if (this.options.xLabel && oy >= 6 && oy <= this.height - 20) {
           ctx.textAlign = "right"; ctx.textBaseline = "bottom";
@@ -1117,7 +1117,7 @@
 
         if (item.showLabel) {
           const text = item.labelText || formatCoord(p.x, p.y);
-          ctx.font = `600 ${this.options.projector ? 13 : 11.5}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+          ctx.font = `600 ${this.options.projector ? 14.5 : 13}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
           const tw = ctx.measureText(text).width;
           const lx = sx + r + 7, ly = sy - 7;
           ctx.fillStyle = pal.labelBg;
@@ -1212,7 +1212,7 @@
 
     _drawTooltip(ctx, sx, sy, text, pal, accentColor = null) {
       ctx.save();
-      ctx.font = `600 ${this.options.projector ? 13 : 12}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      ctx.font = `600 ${this.options.projector ? 14.5 : 13.5}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
       const tw = ctx.measureText(text).width;
       const bw = tw + 14, bh = 24;
       let tx = sx + 10, ty = sy - bh - 10;
