@@ -1134,7 +1134,7 @@
     _computeKeyPoints(explicitCurves) {
       const vp = this.viewport;
       const pts = [];
-      const maxPts = 80;
+      const maxPts = 40;
       const pushPoint = (x, y, kind, color, label) => {
         if (pts.length >= maxPts || !Number.isFinite(x) || !Number.isFinite(y)) return;
         if (x < vp.xMin || x > vp.xMax || y < vp.yMin || y > vp.yMax) return;
@@ -1149,19 +1149,27 @@
       const dx = (vp.xMax - vp.xMin) / scanN;
       for (const c of explicitCurves) {
         const f = c.evalFn;
+        const startCount = pts.length;
         if (vp.xMin <= 0 && vp.xMax >= 0) {
           const y0 = f(0);
-          if (Number.isFinite(y0)) pushPoint(0, y0, "y-int", c.color, "y-intercept");
+          // Skip (0, 0) y-intercept dot if the entire line lies flat on y = 0.
+          const flatOnZero = Math.abs(y0) < 1e-9 && Math.abs(f(dx)) < 1e-9 && Math.abs(f(-dx)) < 1e-9;
+          if (Number.isFinite(y0) && !flatOnZero) pushPoint(0, y0, "y-int", c.color, "y-intercept");
         }
         let px = vp.xMin, py = f(px), pSlope = NaN;
         for (let i = 1; i <= scanN; i++) {
+          if (pts.length - startCount >= 20) break;
           const x = vp.xMin + i * dx, y = f(x);
           if (Number.isFinite(py) && Number.isFinite(y) && Math.abs(y - py) < (vp.yMax - vp.yMin) * 1.2) {
             if ((py < 0 && y > 0) || (py > 0 && y < 0)) {
               const rx = bisectRoot(f, px, x);
               if (Number.isFinite(rx) && Math.abs(f(rx)) < (vp.yMax - vp.yMin) * 0.05) pushPoint(rx, 0, "root", c.color, "root");
             } else if (Math.abs(y) < 1e-9) {
-              pushPoint(x, 0, "root", c.color, "root");
+              // Only mark isolated zero-touches (e.g. vertex of x^2), NOT flat lines lying on y = 0!
+              const ny = f(x + dx);
+              if ((Number.isFinite(py) && Math.abs(py) > 1e-7) || (Number.isFinite(ny) && Math.abs(ny) > 1e-7)) {
+                pushPoint(x, 0, "root", c.color, "root");
+              }
             }
             const slope = y - py;
             const ySpan = vp.yMax - vp.yMin;
