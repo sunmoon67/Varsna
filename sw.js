@@ -1,4 +1,4 @@
-const CACHE_NAME = "varsna-v25";
+const CACHE_NAME = "varsna-v26";
 const ASSETS = [
   "/",
   "/portal.html",

@@ -526,11 +526,33 @@
     else broadcastLocalHeartbeat(reason);
   }
 
+  let hasUnsavedChanges = false;
+  let lastSavedSnap = "";
+
+  function hasAnyGraphContent() {
+    return items.some((it) => {
+      if (it.type === "expr") return Boolean((it.expr && it.expr.trim()) || (it.mathTree && it.mathTree.length > 0));
+      if (it.type === "note") return Boolean(it.text && it.text.trim());
+      if (it.type === "table") return Boolean(it.rows && it.rows.some((r) => String(r.x).trim() || String(r.y).trim()));
+      if (it.type === "folder") return true;
+      return false;
+    });
+  }
+
   window.addEventListener("beforeunload", (e) => {
-    if (!lockdown.active) return;
-    persistStudentLockdown();
-    e.preventDefault();
-    e.returnValue = "Test Lockdown Mode is active. Teacher unlock code required.";
+    if (lockdown.active) {
+      persistStudentLockdown();
+      e.preventDefault();
+      e.returnValue = "Test Lockdown Mode is active. Teacher unlock code required.";
+      return;
+    }
+    if (hasUnsavedChanges || hasAnyGraphContent()) {
+      const snap = snapshot();
+      if (snap !== lastSavedSnap) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    }
   });
 
   window.addEventListener("contextmenu", (e) => {
@@ -874,6 +896,7 @@
   }
 
   function saveToStorage() {
+    hasUnsavedChanges = true;
     try {
       localStorage.setItem(STORAGE_KEY, snapshot());
     } catch (_) {}
@@ -2949,12 +2972,15 @@
   });
 
   $("btn-save").onclick = () => {
-    const blob = new Blob([snapshot()], { type: "application/json" });
+    const snap = snapshot();
+    const blob = new Blob([snap], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `${(graphTitleEl.value || "graph").replace(/[^a-z0-9_-]+/gi, "_")}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
+    lastSavedSnap = snap;
+    hasUnsavedChanges = false;
   };
 
   $("btn-load").onclick = () => $("file-load").click();
@@ -3186,6 +3212,8 @@
     undoStack.length = 0;
   }
   updateUndoRedoButtons();
+  lastSavedSnap = snapshot();
+  hasUnsavedChanges = false;
 
   // Restore active student Test Lockdown Mode immediately across page refreshes!
   try {
