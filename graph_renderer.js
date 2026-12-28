@@ -1346,7 +1346,7 @@
         ctx.fillStyle = isHover || isPinned ? pal.keyDotActive : pal.keyDot;
         ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = pal.bg; ctx.stroke();
         if (isPinned || isHover) {
-          const tip = isHover ? `${formatCoord(kp.x, kp.y)} · ${kp.label}` : formatCoord(kp.x, kp.y);
+          const tip = formatCoord(kp.x, kp.y);
           this._drawTooltip(ctx, sx, sy, tip, pal, isPinned ? kp.color : null);
         }
       }

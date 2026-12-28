@@ -1973,6 +1973,7 @@
 
   function deleteItem(id) {
     pushUndo();
+    renderer.pinnedPoints.clear();
     items = items.filter((it) => it.id !== id);
     if (!items.length) items.push(makeItem({ type: "expr", expr: "" }));
     recomputeAll();
@@ -2791,9 +2792,15 @@
       }
     }
     if (panState) {
+      const moved = Math.hypot(panState.lastX - panState.startX, panState.lastY - panState.startY);
       const stale = performance.now() - panState.lastT > 80;
       panState = null;
       canvas.classList.remove("dragging");
+      if (moved < 4 && renderer.pinnedPoints.size > 0) {
+        // Clicking empty graph space unpins any stuck coordinate tooltips.
+        renderer.pinnedPoints.clear();
+        requestDraw();
+      }
       if (!stale && Math.hypot(inertiaVel.vx, inertiaVel.vy) > 1.2) {
         startInertia();
       } else {
