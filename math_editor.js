@@ -281,6 +281,7 @@
       this.stack = [{ node: this.root, key: "items" }];
       this.pos = this.root.items.length;
       this.focused = false;
+      this.selectAll = false;
 
       this.el = document.createElement("div");
       this.el.className = "mq-field";
@@ -297,6 +298,7 @@
 
       this.el.addEventListener("blur", () => {
         this.focused = false;
+        this.selectAll = false;
         this.el.classList.remove("mq-focused");
         this.render();
         this.onBlur();
@@ -553,6 +555,7 @@
 
     // Handle multi-char insertions from keypad or paste (e.g. "sin(", "^2", "x1", "π").
     insertText(text) {
+      this.clearSelectionIfReplacing();
       const str = String(text || "");
       if (str === "^2") {
         this.insertSup("2");
@@ -729,19 +732,70 @@
       return false;
     }
 
+    clearSelectionIfReplacing() {
+      if (!this.selectAll) return false;
+      const arr = this.activeArr();
+      arr.length = 0;
+      this.pos = 0;
+      this.selectAll = false;
+      return true;
+    }
+
     handleKeyDown(e) {
-      if (e.metaKey || e.ctrlKey) return; // let browser copy/paste/undo work!
-      if (e.key === "ArrowLeft") { e.preventDefault(); this.moveLeft(); return; }
-      if (e.key === "ArrowRight") { e.preventDefault(); this.moveRight(); return; }
-      if (e.key === "ArrowUp") { e.preventDefault(); this.moveVertical(-1); return; }
-      if (e.key === "ArrowDown") { e.preventDefault(); this.moveVertical(1); return; }
+      if (e.metaKey || e.ctrlKey) {
+        const k = e.key.toLowerCase();
+        // Ctrl/Cmd + A selects ONLY the math inside this box — never the whole webpage!
+        if (k === "a") {
+          e.preventDefault();
+          e.stopPropagation();
+          this.selectAll = true;
+          this.render();
+          return;
+        }
+        // Ctrl/Cmd + C copies just this box's expression (or active slot)
+        if (k === "c" && this.selectAll) {
+          e.preventDefault();
+          const txt = serializeItems(this.activeArr());
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).catch(() => {});
+          }
+          return;
+        }
+        // Ctrl/Cmd + X cuts just this box's expression (or active slot)
+        if (k === "x" && this.selectAll) {
+          e.preventDefault();
+          const txt = serializeItems(this.activeArr());
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).catch(() => {});
+          }
+          this.clearSelectionIfReplacing();
+          this.emitChange();
+          return;
+        }
+        return; // allow paste, browser undo, etc.
+      }
+      if (e.key === "ArrowLeft") { e.preventDefault(); this.selectAll = false; this.moveLeft(); return; }
+      if (e.key === "ArrowRight") { e.preventDefault(); this.selectAll = false; this.moveRight(); return; }
+      if (e.key === "ArrowUp") { e.preventDefault(); this.selectAll = false; this.moveVertical(-1); return; }
+      if (e.key === "ArrowDown") { e.preventDefault(); this.selectAll = false; this.moveVertical(1); return; }
       if (e.key === "Tab") {
+        this.selectAll = false;
         if (this.stepOutTab(e.shiftKey)) { e.preventDefault(); return; }
         return;
       }
-      if (e.key === "Backspace") { e.preventDefault(); this.backspace(); return; }
-      if (e.key === "Enter") { e.preventDefault(); this.onEnter(); return; }
+      if (e.key === "Backspace" || e.key === "Delete") {
+        e.preventDefault();
+        if (this.selectAll) {
+          this.clearSelectionIfReplacing();
+          this.emitChange();
+          return;
+        }
+        this.backspace();
+        return;
+      }
+      if (e.key === "Enter") { e.preventDefault(); this.selectAll = false; this.onEnter(); return; }
       if (e.key === " ") {
+        this.selectAll = false;
         // Space exits superscript/subscript/frac denominator cleanly like Desmos!
         if (this.stack.length > 1 && ["sup", "sub", "frac", "v"].includes(this.stack[this.stack.length - 1].node.t === "sup" ? "sup" : this.stack[this.stack.length - 1].key)) {
           e.preventDefault();
@@ -756,6 +810,7 @@
       }
       if (e.key.length === 1) {
         e.preventDefault();
+        this.clearSelectionIfReplacing();
         this.insertChar(e.key);
       }
     }
@@ -771,9 +826,11 @@
 
       if (arr.length === 0 && !isHere) span.classList.add("mq-empty");
       if (isHere) span.classList.add("mq-active-slot");
+      if (isHere && this.selectAll && arr.length > 0) span.classList.add("mq-selected");
 
       const placeAt = (idx, ev) => {
         ev.stopPropagation();
+        this.selectAll = false;
         this.stack = pathSoFar.slice();
         this.pos = idx;
         this.focus();
@@ -791,7 +848,7 @@
         const item = arr[i];
         if (item.t === "ch") {
           const ch = document.createElement("span");
-          ch.className = "mq-ch" + (/[a-zA-Zπθτ]/.test(item.v) ? " mq-var" : /[+\-−=<>≤≥≠~*/,]/.test(item.v) ? " mq-op" : "");
+          ch.className = "mq-ch" + (/[a-zA-Zπθτ]/.test(item.v) ? " mq-var" : /[+\-−=<>≤≥≠~*/,]/.test(item.v) ? " mq-op" : item.v === "'" ? " mq-prime" : "");
           ch.textContent = item.v === "-" ? "−" : item.v === "*" ? "·" : item.v;
           ch.addEventListener("mousedown", (ev) => {
             const rect = ch.getBoundingClientRect();

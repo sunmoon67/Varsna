@@ -1164,16 +1164,24 @@
               pushPoint(x, 0, "root", c.color, "root");
             }
             const slope = y - py;
-            if (Number.isFinite(pSlope)) {
-              if (pSlope > 0 && slope <= 0) {
+            const ySpan = vp.yMax - vp.yMin;
+            const noiseTol = Math.max(1e-12, ySpan * 1e-6);
+            if (Number.isFinite(pSlope) && (Math.abs(pSlope) > noiseTol || Math.abs(slope) > noiseTol)) {
+              if (pSlope > noiseTol && slope < -noiseTol) {
                 const ex = goldenExtremum(f, Math.max(vp.xMin, px - dx), x, true);
-                pushPoint(ex, f(ex), "ext", c.color, "max");
-              } else if (pSlope < 0 && slope >= 0) {
+                const ey = f(ex);
+                if (Number.isFinite(ey) && (ey - py > noiseTol || ey - y > noiseTol)) {
+                  pushPoint(ex, ey, "ext", c.color, "max");
+                }
+              } else if (pSlope < -noiseTol && slope > noiseTol) {
                 const ex = goldenExtremum(f, Math.max(vp.xMin, px - dx), x, false);
-                pushPoint(ex, f(ex), "ext", c.color, "min");
+                const ey = f(ex);
+                if (Number.isFinite(ey) && (py - ey > noiseTol || y - ey > noiseTol)) {
+                  pushPoint(ex, ey, "ext", c.color, "min");
+                }
               }
             }
-            pSlope = slope;
+            pSlope = Math.abs(slope) > noiseTol ? slope : 0;
           } else { pSlope = NaN; }
           px = x; py = y;
         }

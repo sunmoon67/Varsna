@@ -760,6 +760,21 @@ html, body {
   padding: 0 2px;
 }
 
+.mq-ch.mq-prime {
+  padding: 0 1px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.mq-selected {
+  background: rgba(47, 114, 220, 0.24);
+  border-radius: 3px;
+}
+
+body[data-theme="dark"] .mq-selected {
+  background: rgba(56, 189, 248, 0.32);
+}
+
 .mq-caret {
   display: inline-block;
   width: 1.5px;

@@ -784,6 +784,8 @@
          .replace(/[×·•]/g, "*")
          .replace(/÷/g, "/")
          .replace(/[−–—]/g, "-")
+         .replace(/[′’]/g, "'")
+         .replace(/″/g, "''")
          .replace(/≤/g, "<=")
          .replace(/≥/g, ">=")
          .replace(/≠/g, "!=")
@@ -1599,8 +1601,28 @@
       }
       return (fp1 - fm1) / (2 * h);
     }
-    const h = Math.max(1e-4, Math.abs(x) * 1e-4);
+    if (order === 2) {
+      // Direct central 2nd-difference formula (avoids 100x nested-difference noise!)
+      const h = Math.max(1e-4, Math.abs(x) * 1e-4);
+      const fm1 = f(x - h);
+      const f0 = f(x);
+      const fp1 = f(x + h);
+      if ([fm1, f0, fp1].every(Number.isFinite)) {
+        return (fp1 - 2 * f0 + fm1) / (h * h);
+      }
+    }
+    const h = Math.max(1e-3, Math.abs(x) * 1e-3);
     return (numericDeriv(f, x + h, order - 1) - numericDeriv(f, x - h, order - 1)) / (2 * h);
+  }
+
+  // Compute exact k-th symbolic derivative AST when possible (zero floating-point noise on zoom!).
+  function symbolicDerivOrder(bodyAst, varName, order) {
+    let cur = bodyAst;
+    for (let k = 0; k < order; k++) {
+      cur = symbolicDerivative(cur, varName);
+      if (!cur) return null;
+    }
+    return cur;
   }
 
   // ── Symbolic Differentiator (for display & exact simple derivatives) ───────
@@ -1893,6 +1915,15 @@
         if (!fnDef || fnDef.params.length !== 1) return NaN;
         const at = evalNode(node.args[0], env, ctx, depth + 1);
         const param = fnDef.params[0];
+        // Cache exact symbolic derivative AST so zooming to 1e-12 is razor-clean!
+        if (!fnDef.__symDeriv) fnDef.__symDeriv = {};
+        if (!Object.prototype.hasOwnProperty.call(fnDef.__symDeriv, node.order)) {
+          fnDef.__symDeriv[node.order] = symbolicDerivOrder(fnDef.body, param, node.order);
+        }
+        const exact = fnDef.__symDeriv[node.order];
+        if (exact) {
+          return evalNode(exact, Object.assign({}, env, { [param]: at }), ctx, depth + 1);
+        }
         const f = (v) => evalNode(fnDef.body, Object.assign({}, env, { [param]: v }), ctx, depth + 1);
         return numericDeriv(f, at, node.order);
       }
@@ -1903,6 +1934,8 @@
         if (name === "deriv") {
           if (node.args.length === 1) {
             const xVal = Object.prototype.hasOwnProperty.call(env, "x") ? env.x : NaN;
+            const exact = symbolicDerivative(node.args[0], "x");
+            if (exact) return evalNode(exact, Object.assign({}, env, { x: xVal }), ctx, depth + 1);
             const f = (v) => evalNode(node.args[0], Object.assign({}, env, { x: v }), ctx, depth + 1);
             return numericDeriv(f, xVal, 1);
           }
@@ -1912,15 +1945,21 @@
             if (node.args[1].type === "ident" && !Object.prototype.hasOwnProperty.call(CONSTANTS, node.args[1].name)) {
               const vName = node.args[1].name;
               const cur = Number.isFinite(at) ? at : env[vName];
+              const exact = symbolicDerivative(node.args[0], vName);
+              if (exact) return evalNode(exact, Object.assign({}, env, { [vName]: cur }), ctx, depth + 1);
               const f = (v) => evalNode(node.args[0], Object.assign({}, env, { [vName]: v }), ctx, depth + 1);
               return numericDeriv(f, cur, 1);
             }
+            const exact = symbolicDerivative(node.args[0], "x");
+            if (exact) return evalNode(exact, Object.assign({}, env, { x: at }), ctx, depth + 1);
             const f = (v) => evalNode(node.args[0], Object.assign({}, env, { x: v }), ctx, depth + 1);
             return numericDeriv(f, at, 1);
           }
           if (node.args.length >= 3) {
             const vName = node.args[1].type === "ident" ? node.args[1].name : "x";
             const at = evalNode(node.args[2], env, ctx, depth + 1);
+            const exact = symbolicDerivative(node.args[0], vName);
+            if (exact) return evalNode(exact, Object.assign({}, env, { [vName]: at }), ctx, depth + 1);
             const f = (v) => evalNode(node.args[0], Object.assign({}, env, { [vName]: v }), ctx, depth + 1);
             return numericDeriv(f, at, 1);
           }
