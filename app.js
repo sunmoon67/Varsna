@@ -1200,6 +1200,8 @@
   }
 
   function requestDraw() {
+    const focused = items.find((it) => it.id === focusedItemId);
+    renderer.selectedImageId = focused && focused.type === "image" && focused.visible ? focused.id : null;
     renderer.render(evalCache);
   }
 
@@ -1516,7 +1518,7 @@
         const del = document.createElement("button");
         del.className = "delete-btn";
         del.textContent = "✕";
-        del.onclick = () => deleteItem(item.id);
+        del.onclick = (e) => { e.stopPropagation(); deleteItem(item.id); };
         line.append(titleInput, del);
         body.appendChild(line);
         row.appendChild(body);
@@ -1677,7 +1679,7 @@
         const del = document.createElement("button");
         del.className = "delete-btn";
         del.textContent = "✕";
-        del.onclick = () => deleteItem(item.id);
+        del.onclick = (e) => { e.stopPropagation(); deleteItem(item.id); };
         line.append(ta, del);
         body.appendChild(line);
       } else if (item.type === "table") {
@@ -1692,7 +1694,7 @@
         del.style.opacity = "0.6";
         del.textContent = "✕";
         del.title = "Delete table";
-        del.onclick = () => deleteItem(item.id);
+        del.onclick = (e) => { e.stopPropagation(); deleteItem(item.id); };
         tWrap.appendChild(del);
 
         const tbl = document.createElement("table");
@@ -2037,6 +2039,11 @@
           }
         }
       } else if (item.type === "image") {
+        row.onclick = () => {
+          focusedItemId = item.id;
+          document.querySelectorAll(".expr-row").forEach((el) => el.classList.toggle("focused", el.dataset.id === item.id));
+          requestDraw();
+        };
         const hdr = document.createElement("div");
         hdr.className = "expr-input-line img-card-header";
         const nameInp = document.createElement("input");
@@ -2051,7 +2058,7 @@
         del.style.opacity = "0.7";
         del.textContent = "✕";
         del.title = "Remove image";
-        del.onclick = () => deleteItem(item.id);
+        del.onclick = (e) => { e.stopPropagation(); deleteItem(item.id); };
         hdr.append(nameInp, del);
         body.appendChild(hdr);
 
@@ -2064,6 +2071,7 @@
           lbl.textContent = label;
           const inp = document.createElement("input");
           inp.type = "number";
+          inp.dataset.imgField = `${item.id}_${key}`;
           inp.step = opts.step || "any";
           if (opts.min !== undefined) inp.min = String(opts.min);
           if (opts.max !== undefined) inp.max = String(opts.max);
@@ -2201,7 +2209,7 @@
         del.className = "delete-btn";
         del.textContent = "✕";
         del.title = "Delete expression";
-        del.onclick = () => deleteItem(item.id);
+        del.onclick = (e) => { e.stopPropagation(); deleteItem(item.id); };
         line.append(editor.el, inlineRes, dup, del);
         body.appendChild(line);
 
@@ -2939,6 +2947,7 @@
   // ── Silky Smooth Canvas Camera: Inertia Pan, Eased Zoom, Box Zoom ────────
   let panState = null;
   let dragPointState = null;
+  let dragImageState = null;
   let zoomBoxState = null;
   let camAnimRaf = null;
   let interactTimer = null;
@@ -3059,12 +3068,74 @@
       }
     }
 
+    // Check selected image resize / rotate handles first!
+    const imgHandle = renderer.hitTestImageHandle(sx, sy);
+    if (imgHandle) {
+      const imgItem = items.find((it) => it.id === imgHandle.itemId);
+      if (imgItem) {
+        pushUndo();
+        const g = renderer._getImageGeometry(imgItem);
+        const wx = renderer.screenToX(sx);
+        const wy = renderer.screenToY(sy);
+        const oppLocal = {
+          tl: [g.w / 2, -g.h / 2],
+          tr: [-g.w / 2, -g.h / 2],
+          br: [-g.w / 2, g.h / 2],
+          bl: [g.w / 2, g.h / 2],
+          t:  [0, -g.h / 2],
+          b:  [0, g.h / 2],
+          r:  [-g.w / 2, 0],
+          l:  [g.w / 2, 0],
+        }[imgHandle.kind] || [0, 0];
+        const anchorWx = g.cx + oppLocal[0] * g.ux.x + oppLocal[1] * g.uy.x;
+        const anchorWy = g.cy + oppLocal[0] * g.ux.y + oppLocal[1] * g.uy.y;
+        dragImageState = {
+          item: imgItem,
+          mode: imgHandle.kind,
+          startCx: g.cx,
+          startCy: g.cy,
+          startW: g.w,
+          startH: g.h,
+          startAngle: g.angle,
+          ux: g.ux,
+          uy: g.uy,
+          aspect: g.w / Math.max(0.01, g.h),
+          startWx: wx,
+          startWy: wy,
+          startMouseAngle: Math.atan2(wy - g.cy, wx - g.cx),
+          anchorWx,
+          anchorWy,
+        };
+        canvas.style.cursor = imgHandle.kind === "rotate" ? "grabbing" : "move";
+        return;
+      }
+    }
+
     // Check if clicking a key point to pin/unpin its label.
     const hit = renderer.hitTestHover(sx, sy);
     if (hit && hit.type === "keypoint") {
       const k = hit.point.key;
       if (renderer.pinnedPoints.has(k)) renderer.pinnedPoints.delete(k);
       else renderer.pinnedPoints.add(k);
+      requestDraw();
+      return;
+    }
+
+    // Check if clicking inside a placed image (select & move directly!).
+    const bodyImg = renderer.hitTestImageBody(sx, sy);
+    if (bodyImg) {
+      pushUndo();
+      focusedItemId = bodyImg.id;
+      document.querySelectorAll(".expr-row").forEach((el) => el.classList.toggle("focused", el.dataset.id === bodyImg.id));
+      dragImageState = {
+        item: bodyImg,
+        mode: "move",
+        startCx: Number(bodyImg.cx) || 0,
+        startCy: Number(bodyImg.cy) || 0,
+        startWx: renderer.screenToX(sx),
+        startWy: renderer.screenToY(sy),
+      };
+      canvas.style.cursor = "grabbing";
       requestDraw();
       return;
     }
@@ -3132,6 +3203,69 @@
       return;
     }
 
+    if (dragImageState) {
+      const st = dragImageState;
+      const it = st.item;
+      const wx = renderer.screenToX(sx);
+      const wy = renderer.screenToY(sy);
+
+      const syncImgFields = () => {
+        ["cx", "cy", "width", "height", "angle"].forEach((k) => {
+          const inp = document.querySelector(`[data-img-field="${it.id}_${k}"]`);
+          if (inp && document.activeElement !== inp) inp.value = String(M.formatNumber(it[k], 3));
+        });
+      };
+
+      if (st.mode === "move") {
+        it.cx = st.startCx + (wx - st.startWx);
+        it.cy = st.startCy + (wy - st.startWy);
+      } else if (st.mode === "rotate") {
+        const curMouseAngle = Math.atan2(wy - st.startCy, wx - st.startCx);
+        let deg = st.startAngle + ((curMouseAngle - st.startMouseAngle) * 180) / Math.PI;
+        if (e.shiftKey) deg = Math.round(deg / 15) * 15;
+        while (deg > 180) deg -= 360;
+        while (deg <= -180) deg += 360;
+        it.angle = deg;
+      } else {
+        const dx = wx - st.anchorWx;
+        const dy = wy - st.anchorWy;
+        const dlx = dx * st.ux.x + dy * st.ux.y;
+        const dly = dx * st.uy.x + dy * st.uy.y;
+        let newW = st.startW;
+        let newH = st.startH;
+        const signX = st.mode.includes("l") ? -1 : st.mode.includes("r") ? 1 : 0;
+        const signY = st.mode.includes("b") ? -1 : st.mode.includes("t") ? 1 : 0;
+
+        if (signX !== 0 && signY === 0) {
+          newW = Math.max(0.2, signX * dlx);
+          it.width = newW;
+          it.cx = st.anchorWx + (signX * newW / 2) * st.ux.x;
+          it.cy = st.anchorWy + (signX * newW / 2) * st.ux.y;
+        } else if (signY !== 0 && signX === 0) {
+          newH = Math.max(0.2, signY * dly);
+          it.height = newH;
+          it.cx = st.anchorWx + (signY * newH / 2) * st.uy.x;
+          it.cy = st.anchorWy + (signY * newH / 2) * st.uy.y;
+        } else if (signX !== 0 && signY !== 0) {
+          newW = Math.max(0.2, signX * dlx);
+          newH = Math.max(0.2, signY * dly);
+          if (!e.shiftKey) {
+            // Keep original aspect ratio locked by default (hold Shift to stretch freely).
+            const scale = Math.max(newW / Math.max(0.01, st.startW), newH / Math.max(0.01, st.startH));
+            newW = Math.max(0.2, st.startW * scale);
+            newH = Math.max(0.2, st.startH * scale);
+          }
+          it.width = newW;
+          it.height = newH;
+          it.cx = st.anchorWx + (signX * newW / 2) * st.ux.x + (signY * newH / 2) * st.uy.x;
+          it.cy = st.anchorWy + (signX * newW / 2) * st.ux.y + (signY * newH / 2) * st.uy.y;
+        }
+      }
+      syncImgFields();
+      requestDraw();
+      return;
+    }
+
     if (panState) {
       const now = performance.now();
       const dt = Math.max(8, now - panState.lastT);
@@ -3163,7 +3297,20 @@
       const wy = renderer.screenToY(sy);
       cursorReadoutEl.textContent = `(${M.formatNumber(wx, 3)}, ${M.formatNumber(wy, 3)})`;
       const overDrag = renderer.draggablePoints.some((dp) => Math.hypot(dp.sx - sx, dp.sy - sy) < 13);
+      const hitHandle = renderer.hitTestImageHandle(sx, sy);
       const hit = renderer.hitTestHover(sx, sy);
+      const hitImg = !hitHandle && !overDrag && !(hit && hit.type === "keypoint") ? renderer.hitTestImageBody(sx, sy) : null;
+      if (hitHandle) {
+        if (hitHandle.kind === "rotate") canvas.style.cursor = "grab";
+        else if (hitHandle.kind === "t" || hitHandle.kind === "b") canvas.style.cursor = "ns-resize";
+        else if (hitHandle.kind === "l" || hitHandle.kind === "r") canvas.style.cursor = "ew-resize";
+        else if (hitHandle.kind === "tl" || hitHandle.kind === "br") canvas.style.cursor = "nwse-resize";
+        else canvas.style.cursor = "nesw-resize";
+      } else if (hitImg) {
+        canvas.style.cursor = "move";
+      } else {
+        canvas.style.cursor = "";
+      }
       canvas.classList.toggle("pointer", overDrag || Boolean(hit && hit.type === "keypoint"));
       requestDraw();
     }
@@ -3185,15 +3332,31 @@
         requestDraw();
       }
     }
+    if (dragImageState) {
+      dragImageState = null;
+      canvas.style.cursor = "";
+      saveToStorage();
+      requestDraw();
+    }
     if (panState) {
       const moved = Math.hypot(panState.lastX - panState.startX, panState.lastY - panState.startY);
       const stale = performance.now() - panState.lastT > 80;
       panState = null;
       canvas.classList.remove("dragging");
-      if (moved < 4 && renderer.pinnedPoints.size > 0) {
-        // Clicking empty graph space unpins any stuck coordinate tooltips.
-        renderer.pinnedPoints.clear();
-        requestDraw();
+      if (moved < 4) {
+        let changed = false;
+        if (renderer.pinnedPoints.size > 0) {
+          // Clicking empty graph space unpins any stuck coordinate tooltips.
+          renderer.pinnedPoints.clear();
+          changed = true;
+        }
+        const curFocused = items.find((it) => it.id === focusedItemId);
+        if (curFocused && curFocused.type === "image") {
+          focusedItemId = null;
+          document.querySelectorAll(".expr-row").forEach((el) => el.classList.remove("focused"));
+          changed = true;
+        }
+        if (changed) requestDraw();
       }
       if (!stale && Math.hypot(inertiaVel.vx, inertiaVel.vy) > 1.2) {
         startInertia();
@@ -3455,7 +3618,7 @@
 
   $("btn-export").onclick = () => {
     const a = document.createElement("a");
-    a.href = renderer.exportPNG();
+    a.href = renderer.exportPNG(evalCache);
     a.download = `${(graphTitleEl.value || "graph").replace(/[^a-z0-9_-]+/gi, "_")}.png`;
     a.click();
   };

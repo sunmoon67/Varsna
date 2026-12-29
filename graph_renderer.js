@@ -158,6 +158,10 @@
       this.hoverKeyPoint = null;
       this.hoverTrace = null;
       this.draggablePoints = [];
+      this.selectedImageId = null;
+      this.imageHandles = [];
+      this._lastImageItems = [];
+      this._exporting = false;
       this.isInteracting = false;
       this.zoomBox = null; // { x1, y1, x2, y2 } for Shift+Drag box zoom
     }
@@ -1276,6 +1280,108 @@
       ctx.restore();
     }
 
+    _getImageGeometry(item) {
+      const cx = Number.isFinite(Number(item.cx)) ? Number(item.cx) : 0;
+      const cy = Number.isFinite(Number(item.cy)) ? Number(item.cy) : 0;
+      const w = Number.isFinite(Number(item.width)) ? Math.max(0.01, Math.abs(Number(item.width))) : 10;
+      const h = Number.isFinite(Number(item.height)) ? Math.max(0.01, Math.abs(Number(item.height))) : 10;
+      const angle = Number.isFinite(Number(item.angle)) ? Number(item.angle) : 0;
+      const rad = (angle * Math.PI) / 180;
+      const c = Math.cos(rad), s = Math.sin(rad);
+      const ux = { x: c, y: s };
+      const uy = { x: -s, y: c };
+      const hx = w / 2, hy = h / 2;
+
+      const toScreen = (lx, ly) => {
+        const wx = cx + lx * ux.x + ly * uy.x;
+        const wy = cy + lx * ux.y + ly * uy.y;
+        return { sx: this.xToScreen(wx), sy: this.yToScreen(wy), wx, wy };
+      };
+
+      const pts = {
+        tl: toScreen(-hx, hy),
+        t:  toScreen(0, hy),
+        tr: toScreen(hx, hy),
+        r:  toScreen(hx, 0),
+        br: toScreen(hx, -hy),
+        b:  toScreen(0, -hy),
+        bl: toScreen(-hx, -hy),
+        l:  toScreen(-hx, 0),
+      };
+      const vx = pts.t.sx - pts.b.sx;
+      const vy = pts.t.sy - pts.b.sy;
+      const vLen = Math.hypot(vx, vy) || 1;
+      const stem = 26;
+      pts.rotate = {
+        sx: pts.t.sx + (vx / vLen) * stem,
+        sy: pts.t.sy + (vy / vLen) * stem,
+      };
+      return { cx, cy, w, h, angle, ux, uy, pts };
+    }
+
+    hitTestImageHandle(sx, sy) {
+      for (const h of this.imageHandles) {
+        if (Math.hypot(h.sx - sx, h.sy - sy) <= 11) return h;
+      }
+      return null;
+    }
+
+    hitTestImageBody(sx, sy) {
+      const wx = this.screenToX(sx);
+      const wy = this.screenToY(sy);
+      for (let i = this._lastImageItems.length - 1; i >= 0; i--) {
+        const item = this._lastImageItems[i];
+        const g = this._getImageGeometry(item);
+        const dx = wx - g.cx;
+        const dy = wy - g.cy;
+        const lx = dx * g.ux.x + dy * g.ux.y;
+        const ly = dx * g.uy.x + dy * g.uy.y;
+        if (Math.abs(lx) <= g.w / 2 && Math.abs(ly) <= g.h / 2) return item;
+      }
+      return null;
+    }
+
+    _drawImageSelection(ctx, item) {
+      const g = this._getImageGeometry(item);
+      const p = g.pts;
+      ctx.save();
+      ctx.strokeStyle = "#2f72dc";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(p.tl.sx, p.tl.sy);
+      ctx.lineTo(p.tr.sx, p.tr.sy);
+      ctx.lineTo(p.br.sx, p.br.sy);
+      ctx.lineTo(p.bl.sx, p.bl.sy);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Stem + rotation handle
+      ctx.beginPath();
+      ctx.moveTo(p.t.sx, p.t.sy);
+      ctx.lineTo(p.rotate.sx, p.rotate.sy);
+      ctx.stroke();
+
+      const drawHandle = (pt, radius, isRotate = false) => {
+        ctx.beginPath();
+        ctx.arc(pt.sx, pt.sy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = isRotate ? "#2f72dc" : "#ffffff";
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = isRotate ? "#ffffff" : "#2f72dc";
+        ctx.stroke();
+      };
+
+      const order = ["tl", "t", "tr", "r", "br", "b", "bl", "l"];
+      this.imageHandles = [];
+      for (const kind of order) {
+        drawHandle(p[kind], 5.2, false);
+        this.imageHandles.push({ itemId: item.id, kind, sx: p[kind].sx, sy: p[kind].sy });
+      }
+      drawHandle(p.rotate, 6, true);
+      this.imageHandles.push({ itemId: item.id, kind: "rotate", sx: p.rotate.sx, sy: p.rotate.sy });
+      ctx.restore();
+    }
+
     // ── Main Render Entry ────────────────────────────────────────────────────
     render(scene) {
       const ctx = this.ctx;
@@ -1288,9 +1394,11 @@
 
       const { renderItems, evalCtx } = scene;
       // Pass 0: Background images behind grid/axes & curves (Desmos-style)
+      this._lastImageItems = [];
       for (const { item, parsed } of renderItems) {
         if (!item.visible || parsed.kind !== "image") continue;
         this._drawImageItem(ctx, item);
+        this._lastImageItems.push(item);
       }
 
       this._drawGridAndAxes(ctx, pal);
@@ -1420,6 +1528,13 @@
         this._drawTooltip(ctx, sx, sy, formatCoord(ht.x, ht.y), pal, ht.color);
       }
 
+      // Pass 4.5: Selected image outline + drag/resize/rotate handles (skipped in PNG export)
+      this.imageHandles = [];
+      if (!this._exporting && this.selectedImageId) {
+        const selImg = this._lastImageItems.find((it) => it.id === this.selectedImageId);
+        if (selImg) this._drawImageSelection(ctx, selImg);
+      }
+
       // Pass 5: Box-zoom overlay (Shift+Drag)
       if (this.zoomBox) {
         const zb = this.zoomBox;
@@ -1462,7 +1577,15 @@
       return bestCurve ? { type: "trace", trace: bestCurve } : null;
     }
 
-    exportPNG() {
+    exportPNG(scene) {
+      if (scene) {
+        this._exporting = true;
+        this.render(scene);
+        const url = this.canvas.toDataURL("image/png");
+        this._exporting = false;
+        this.render(scene);
+        return url;
+      }
       return this.canvas.toDataURL("image/png");
     }
   }
