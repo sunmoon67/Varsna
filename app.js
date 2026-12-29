@@ -1250,6 +1250,11 @@
   function updateRowMeta(item) {
     const metaEl = document.querySelector(`[data-meta="${item.id}"]`);
     const inlineEl = document.querySelector(`[data-inline-res="${item.id}"]`);
+    const brailleEl = document.querySelector(`[data-braille-view="${item.id}"]`);
+    if (brailleEl && window.Braille) {
+      const code = renderer.options.brailleCode || "nemeth";
+      brailleEl.textContent = renderer.options.brailleMode ? window.Braille.toBraille(item.expr || "", code) : "";
+    }
     if (inlineEl) inlineEl.innerHTML = "";
     if (!metaEl) return;
     metaEl.innerHTML = "";
@@ -2221,7 +2226,20 @@
         del.textContent = "✕";
         del.title = "Delete expression";
         del.onclick = (e) => { e.stopPropagation(); deleteItem(item.id); };
-        line.append(editor.el, inlineRes, dup, del);
+        const brailleView = document.createElement("div");
+        brailleView.className = "braille-expr-view";
+        brailleView.dataset.brailleView = item.id;
+        brailleView.tabIndex = 0;
+        if (window.Braille && renderer.options.brailleMode) {
+          brailleView.textContent = window.Braille.toBraille(item.expr || "", renderer.options.brailleCode || "nemeth");
+        }
+        brailleView.title = item.expr || "Braille expression";
+        brailleView.onclick = () => {
+          focusedItemId = item.id;
+          document.querySelectorAll(".expr-row").forEach((el) => el.classList.toggle("focused", el.dataset.id === item.id));
+          editor.focus();
+        };
+        line.append(brailleView, editor.el, inlineRes, dup, del);
         body.appendChild(line);
 
         const meta = document.createElement("div");
@@ -2956,6 +2974,20 @@
     if ($("opt-lock-vp")) $("opt-lock-vp").checked = Boolean(o.lockViewport);
     if ($("opt-braille")) $("opt-braille").checked = Boolean(o.brailleMode);
     document.body.dataset.braille = o.brailleMode ? "true" : "false";
+    if ($("braille-options")) $("braille-options").classList.toggle("hidden", !o.brailleMode);
+    if ($("opt-braille-nemeth")) $("opt-braille-nemeth").classList.toggle("active", o.brailleCode !== "ueb");
+    if ($("opt-braille-ueb")) $("opt-braille-ueb").classList.toggle("active", o.brailleCode === "ueb");
+    if ($("opt-braille-sixkey")) $("opt-braille-sixkey").checked = Boolean(o.brailleSixKey);
+    if ($("bound-x-braille")) $("bound-x-braille").classList.toggle("hidden", !o.brailleMode);
+    if ($("bound-y-braille")) $("bound-y-braille").classList.toggle("hidden", !o.brailleMode);
+    // Refresh all Braille expression views whenever mode or code changes
+    if (window.Braille) {
+      const code = o.brailleCode || "nemeth";
+      document.querySelectorAll("[data-braille-view]").forEach((el) => {
+        const it = items.find((x) => x.id === el.dataset.brailleView);
+        if (it) el.textContent = o.brailleMode ? window.Braille.toBraille(it.expr || "", code) : "";
+      });
+    }
     if ($("opt-xscale-lin")) $("opt-xscale-lin").classList.toggle("active", o.xScale !== "log");
     if ($("opt-xscale-log")) $("opt-xscale-log").classList.toggle("active", o.xScale === "log");
     if ($("opt-yscale-lin")) $("opt-yscale-lin").classList.toggle("active", o.yScale !== "log");
@@ -2967,10 +2999,21 @@
 
   function syncBoundsInputs() {
     const vp = renderer.viewport;
-    $("bound-xmin").value = Number(vp.xMin.toFixed(4));
-    $("bound-xmax").value = Number(vp.xMax.toFixed(4));
-    $("bound-ymin").value = Number(vp.yMin.toFixed(4));
-    $("bound-ymax").value = Number(vp.yMax.toFixed(4));
+    const xMinStr = String(Number(vp.xMin.toFixed(4)));
+    const xMaxStr = String(Number(vp.xMax.toFixed(4)));
+    const yMinStr = String(Number(vp.yMin.toFixed(4)));
+    const yMaxStr = String(Number(vp.yMax.toFixed(4)));
+    $("bound-xmin").value = xMinStr;
+    $("bound-xmax").value = xMaxStr;
+    $("bound-ymin").value = yMinStr;
+    $("bound-ymax").value = yMaxStr;
+    if (window.Braille && renderer.options.brailleMode) {
+      const code = renderer.options.brailleCode || "nemeth";
+      const bx = $("bound-x-braille");
+      const by = $("bound-y-braille");
+      if (bx) bx.textContent = `${window.Braille.toBraille(xMinStr, code)}  ≤ x ≤  ${window.Braille.toBraille(xMaxStr, code)}`;
+      if (by) by.textContent = `${window.Braille.toBraille(yMinStr, code)}  ≤ y ≤  ${window.Braille.toBraille(yMaxStr, code)}`;
+    }
   }
 
   // ── Silky Smooth Canvas Camera: Inertia Pan, Eased Zoom, Box Zoom ────────
@@ -3809,6 +3852,7 @@
     "opt-pi": "piStep",
     "opt-lock-vp": "lockViewport",
     "opt-braille": "brailleMode",
+    "opt-braille-sixkey": "brailleSixKey",
   };
   for (const [id, key] of Object.entries(optMap)) {
     const el = $(id);
@@ -3910,6 +3954,51 @@
   if ($("opt-xscale-log")) $("opt-xscale-log").onclick = () => setAxisScale("x", "log");
   if ($("opt-yscale-lin")) $("opt-yscale-lin").onclick = () => setAxisScale("y", "linear");
   if ($("opt-yscale-log")) $("opt-yscale-log").onclick = () => setAxisScale("y", "log");
+  if ($("opt-braille-nemeth")) {
+    $("opt-braille-nemeth").onclick = () => {
+      renderer.options.brailleCode = "nemeth";
+      syncSettingsUI();
+      saveToStorage();
+    };
+  }
+  if ($("opt-braille-ueb")) {
+    $("opt-braille-ueb").onclick = () => {
+      renderer.options.brailleCode = "ueb";
+      syncSettingsUI();
+      saveToStorage();
+    };
+  }
+  // Six-Key Perkins Braille chord input (F=dot1, D=dot2, S=dot3, J=dot4, K=dot5, L=dot6)
+  const sixHeld = new Set();
+  let sixChordMask = 0;
+  window.addEventListener("keydown", (e) => {
+    if (!renderer.options.brailleMode || !renderer.options.brailleSixKey || !window.Braille) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    const k = e.key.toLowerCase();
+    const bit = window.Braille.SIX_KEY_BITS[k];
+    if (!bit) return;
+    e.preventDefault();
+    sixHeld.add(k);
+    sixChordMask |= bit;
+  }, true);
+  window.addEventListener("keyup", (e) => {
+    if (!sixChordMask || !window.Braille) return;
+    const k = e.key.toLowerCase();
+    if (!sixHeld.has(k)) return;
+    sixHeld.delete(k);
+    if (sixHeld.size === 0) {
+      const ch = window.Braille.dotsToBrailleChar(sixChordMask);
+      const mathCh = window.Braille.brailleCharToText(ch, renderer.options.brailleCode || "nemeth");
+      sixChordMask = 0;
+      const ed = editorsById.get(focusedItemId);
+      if (ed && mathCh) {
+        ed.insertText(mathCh);
+        ed.focus();
+      }
+    }
+  }, true);
   if ($("opt-complex")) {
     $("opt-complex").onchange = () => {
       renderer.options.complexMode = $("opt-complex").checked;

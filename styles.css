@@ -2264,11 +2264,81 @@ body[data-theme="dark"] .ds-step-inp {
 }
 
 body[data-braille="true"] .expr-row {
-  border-bottom-width: 2px;
+  border-bottom-width: 1px;
 }
 
-body[data-braille="true"] .expr-row.focused {
-  box-shadow: inset 0 0 0 2px #000000;
+body[data-braille="true"] .mq-field {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.braille-expr-view {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  align-items: center;
+  font-family: "Apple Braille", "Segoe UI Symbol", "Noto Sans Symbols 2", sans-serif;
+  font-size: 21px;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  overflow-x: auto;
+  white-space: nowrap;
+  cursor: text;
+  padding: 2px 4px;
+}
+
+body[data-braille="true"] .braille-expr-view {
+  display: flex;
+}
+
+body[data-braille="true"] .braille-expr-view:empty::before {
+  content: "⠀";
+  opacity: 0.25;
+}
+
+.ds-braille-opts {
+  margin-top: 6px;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ds-braille-opts.hidden {
+  display: none;
+}
+
+.ds-sixkey-row {
+  font-size: 13px;
+  padding: 1px 0;
+}
+
+.ds-braille-hint {
+  font-size: 12px;
+  line-height: 1.38;
+  color: #6b7280;
+}
+
+body[data-theme="dark"] .ds-braille-hint {
+  color: #9ca3af;
+}
+
+.ds-bound-braille {
+  margin-top: 3px;
+  padding-left: 2px;
+  font-family: "Apple Braille", "Segoe UI Symbol", "Noto Sans Symbols 2", sans-serif;
+  font-size: 13.5px;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.ds-bound-braille.hidden {
+  display: none;
 }
 
 .settings-section + .settings-section {

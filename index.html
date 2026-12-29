@@ -121,6 +121,20 @@
             </div>
             <label class="ds-check-row"><input type="checkbox" id="opt-reverse-contrast" /><span>Reverse contrast</span></label>
             <label class="ds-check-row"><input type="checkbox" id="opt-braille" /><span>Braille Mode</span></label>
+            <div id="braille-options" class="ds-braille-opts hidden">
+              <div class="ds-mini-seg" role="group" aria-label="Braille code">
+                <button type="button" id="opt-braille-nemeth" class="ds-mini-btn active">Nemeth</button>
+                <button type="button" id="opt-braille-ueb" class="ds-mini-btn">UEB</button>
+              </div>
+              <label class="ds-check-row ds-sixkey-row">
+                <input type="checkbox" id="opt-braille-sixkey" />
+                <span>Six Key Braille Input</span>
+                <span class="ds-help-dot" title="Use F, D, S, J, K, L as Braille dots 1–6 (Perkins layout)">?</span>
+              </label>
+              <div class="ds-braille-hint">
+                Use a refreshable Braille display, or just type Braille with a keyboard.
+              </div>
+            </div>
           </div>
 
           <!-- Grid section -->
@@ -172,6 +186,7 @@
               <span class="ds-step-lbl">Step:</span>
               <input type="text" id="opt-xstep" class="ds-step-inp" placeholder="" aria-label="X step" />
             </div>
+            <div id="bound-x-braille" class="ds-bound-braille hidden" aria-live="polite"></div>
           </div>
 
           <!-- Y-Axis section -->
@@ -184,6 +199,7 @@
               <span class="ds-step-lbl">Step:</span>
               <input type="text" id="opt-ystep" class="ds-step-inp" placeholder="" aria-label="Y step" />
             </div>
+            <div id="bound-y-braille" class="ds-bound-braille hidden" aria-live="polite"></div>
           </div>
 
           <!-- Collapsible More Options -->
@@ -401,6 +417,7 @@
   </div>
 
   <script src="offline_exam.js"></script>
+  <script src="braille.js"></script>
   <script src="math_editor.js"></script>
   <script src="math_engine.js"></script>
   <script src="graph_renderer.js"></script>

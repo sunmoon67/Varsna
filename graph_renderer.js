@@ -156,6 +156,8 @@
         yScale: "linear",
         lockViewport: false,
         brailleMode: false,
+        brailleCode: "nemeth",
+        brailleSixKey: false,
         complexMode: false,
         xLabel: "x",
         yLabel: "y",
@@ -238,12 +240,11 @@
 
     getPalette() {
       const dark = this.options.theme === "dark";
-      const braille = Boolean(this.options.brailleMode);
       return {
         bg: dark ? "#14161c" : "#ffffff",
-        gridMajor: braille ? (dark ? "rgba(255,255,255,0.45)" : "rgba(0,0,0,0.42)") : (dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.18)"),
-        gridMinor: braille ? "transparent" : (dark ? "rgba(255,255,255,0.055)" : "rgba(0,0,0,0.06)"),
-        axis: braille ? (dark ? "#ffffff" : "#000000") : (dark ? "rgba(255,255,255,0.72)" : "rgba(0,0,0,0.75)"),
+        gridMajor: dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.18)",
+        gridMinor: dark ? "rgba(255,255,255,0.055)" : "rgba(0,0,0,0.06)",
+        axis: dark ? "rgba(255,255,255,0.72)" : "rgba(0,0,0,0.75)",
         label: dark ? "#d8dde8" : "#22252c",
         labelBg: dark ? "rgba(20,22,28,0.84)" : "rgba(255,255,255,0.86)",
         keyDot: dark ? "#f1f5f9" : "#111827",
@@ -281,7 +282,7 @@
       const xStep = Number.isFinite(customXStep) ? customXStep : (this.options.piStep ? nicePiStep(rawXStep) : niceStep(rawXStep));
       const yStep = Number.isFinite(customYStep) ? customYStep : niceStep(rawYStep);
       const minorDiv = isPiX ? 2 : 5;
-      const lineScale = (this.options.projector ? 1.5 : 1) * (this.options.brailleMode ? 1.25 : 1);
+      const lineScale = this.options.projector ? 1.5 : 1;
       const xIsLog = this.options.xScale === "log";
       const yIsLog = this.options.yScale === "log";
 
@@ -529,7 +530,7 @@
     }
 
     _applyStrokeStyle(ctx, item, forceDashed = false) {
-      const scale = (this.options.projector ? 1.45 : 1) * (this.options.brailleMode ? 1.35 : 1);
+      const scale = this.options.projector ? 1.45 : 1;
       ctx.strokeStyle = hexToRgba(item.color, item.opacity ?? 0.92);
       ctx.lineWidth = (item.lineWidth || 2.6) * scale;
       ctx.lineCap = "round";
