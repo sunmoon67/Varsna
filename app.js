@@ -182,7 +182,6 @@
   const sidebarEl = $("sidebar");
   const graphPaneEl = $("graph-pane");
   const graphTitleEl = $("graph-title");
-  const cursorReadoutEl = $("cursor-readout");
   const angleIndicatorEl = $("angle-indicator");
 
   // ── State ────────────────────────────────────────────────────────────────
@@ -3410,11 +3409,8 @@
       return;
     }
 
-    // Hover readout & trace
+    // Hover trace
     if (sx >= 0 && sy >= 0 && sx <= renderer.width && sy <= renderer.height) {
-      const wx = renderer.screenToX(sx);
-      const wy = renderer.screenToY(sy);
-      cursorReadoutEl.textContent = `(${M.formatNumber(wx, 3)}, ${M.formatNumber(wy, 3)})`;
       const overDrag = renderer.draggablePoints.some((dp) => Math.hypot(dp.sx - sx, dp.sy - sy) < 13);
       const hitHandle = renderer.hitTestImageHandle(sx, sy);
       const hit = renderer.hitTestHover(sx, sy);
@@ -3494,7 +3490,6 @@
     if (!panState && !dragPointState) {
       renderer.hoverKeyPoint = null;
       renderer.hoverTrace = null;
-      cursorReadoutEl.textContent = "";
       requestDraw();
     }
   });

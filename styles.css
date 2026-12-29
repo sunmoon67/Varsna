@@ -1768,25 +1768,6 @@ body[data-theme="dark"] .data-table thead th {
   background: var(--surface-alt);
 }
 
-.cursor-readout {
-  position: absolute;
-  bottom: 10px;
-  right: 12px;
-  font-size: 13px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--text-muted);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 2px 7px;
-  opacity: 0.9;
-  pointer-events: none;
-}
-
-.cursor-readout:empty {
-  display: none;
-}
-
 /* ── Popovers ───────────────────────────────────────────────────────────── */
 .menu-wrap {
   position: relative;
