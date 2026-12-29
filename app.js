@@ -905,6 +905,8 @@
     syncAngleUI();
     if (data.viewport) renderer.viewport = Object.assign({}, data.viewport);
     if (data.options) Object.assign(renderer.options, data.options);
+    renderer.options.xLabel = "x";
+    renderer.options.yLabel = "y";
     syncSettingsUI();
     items = (data.items || []).map(makeItem);
     if (!items.length) items.push(makeItem({ type: "expr", expr: "" }));
@@ -2931,8 +2933,6 @@
     $("opt-numbers").checked = o.showNumbers;
     $("opt-arrows").checked = o.showArrows;
     $("opt-pi").checked = o.piStep;
-    $("opt-xlabel").value = o.xLabel;
-    $("opt-ylabel").value = o.yLabel;
     syncBoundsInputs();
   }
 
@@ -3739,8 +3739,6 @@
       saveToStorage();
     };
   }
-  $("opt-xlabel").oninput = () => { renderer.options.xLabel = $("opt-xlabel").value; requestDraw(); saveToStorage(); };
-  $("opt-ylabel").oninput = () => { renderer.options.yLabel = $("opt-ylabel").value; requestDraw(); saveToStorage(); };
 
   ["bound-xmin", "bound-xmax", "bound-ymin", "bound-ymax"].forEach((id) => {
     $(id).onchange = () => {

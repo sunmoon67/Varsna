@@ -346,17 +346,15 @@
         }
       }
 
-      if (this.options.xLabel || this.options.yLabel) {
-        ctx.font = `italic 500 ${this.options.projector ? 16.5 : 14.5}px "Times New Roman", Times, serif`;
-        ctx.fillStyle = pal.label;
-        if (this.options.xLabel && oy >= 6 && oy <= this.height - 20) {
-          ctx.textAlign = "right"; ctx.textBaseline = "bottom";
-          ctx.fillText(this.options.xLabel, this.width - 10, oy - 7);
-        }
-        if (this.options.yLabel && ox >= 6 && ox <= this.width - 24) {
-          ctx.textAlign = "left"; ctx.textBaseline = "top";
-          ctx.fillText(this.options.yLabel, ox + 9, 8);
-        }
+      ctx.font = `italic 500 ${this.options.projector ? 16.5 : 14.5}px "Times New Roman", Times, serif`;
+      ctx.fillStyle = pal.label;
+      if (oy >= 6 && oy <= this.height - 20) {
+        ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+        ctx.fillText("x", this.width - 10, oy - 7);
+      }
+      if (ox >= 6 && ox <= this.width - 24) {
+        ctx.textAlign = "left"; ctx.textBaseline = "top";
+        ctx.fillText("y", ox + 9, 8);
       }
     }
 
