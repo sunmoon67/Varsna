@@ -1936,7 +1936,7 @@
         const editor = new window.MathEditor({
           initialItems: item.mathTree ? JSON.parse(JSON.stringify(item.mathTree)) : undefined,
           initialExpr: item.mathTree ? "" : item.expr,
-          placeholder: "e.g. y = sin(x), x^2, y_1~mx_1+b, int, d/dx",
+          placeholder: "",
           onFocus: () => {
             focusedItemId = item.id;
             focusedSubInputEl = null;
