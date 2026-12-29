@@ -205,6 +205,25 @@
     return parts;
   }
 
+  // Compute unclosed opening brackets in an item array -> LIFO array of ghost closers (e.g. [")", "]"]).
+  const OPEN_TO_CLOSE = { "(": ")", "[": "]", "{": "}" };
+  const CLOSE_CHARS = new Set([")", "]", "}"]);
+
+  function computeGhostClosers(arr) {
+    const stack = [];
+    for (let i = 0; i < arr.length; i++) {
+      const n = arr[i];
+      if (!n || n.t !== "ch") continue;
+      if (OPEN_TO_CLOSE[n.v]) {
+        stack.push(OPEN_TO_CLOSE[n.v]);
+      } else if (CLOSE_CHARS.has(n.v)) {
+        const idx = stack.lastIndexOf(n.v);
+        if (idx !== -1) stack.splice(idx, 1);
+      }
+    }
+    return stack.reverse();
+  }
+
   // Serialize a MathEditor item list into a clean MathEngine expression string.
   function serializeItems(items) {
     let s = "";
@@ -255,6 +274,15 @@
         } else {
           return "";
         }
+      }
+    }
+    // Auto-close ghost brackets so e.g. log(12 evaluates live immediately just like Desmos!
+    const ghosts = computeGhostClosers(items);
+    if (ghosts.length) {
+      // Only auto-append if there is content inside (avoid turning bare "log(" into broken "log()")
+      const lastChar = s.trimEnd().slice(-1);
+      if (lastChar !== "(" && lastChar !== "[" && lastChar !== "{") {
+        s += ghosts.join("");
       }
     }
     return s;
@@ -730,6 +758,18 @@
       }
     }
 
+    // Solidify the next grey ghost closing bracket into a real dark bracket and step past it.
+    solidifyNextGhost() {
+      const arr = this.activeArr();
+      const ghosts = computeGhostClosers(arr);
+      if (ghosts.length === 0) return false;
+      const closeCh = ghosts[0];
+      arr.splice(this.pos, 0, makeCh(closeCh));
+      this.pos++;
+      this.emitChange();
+      return true;
+    }
+
     moveRight() {
       const arr = this.activeArr();
       if (this.pos < arr.length) {
@@ -744,6 +784,8 @@
         this.render();
         return;
       }
+      // At end of slot: solidify next ghost closer into solid dark text just like Desmos!
+      if (this.solidifyNextGhost()) return;
       if (this.stack.length > 1) {
         const top = this.stack[this.stack.length - 1];
         const slots = childSlots(top.node);
@@ -782,6 +824,10 @@
     }
 
     stepOutTab(shift) {
+      // Pressing Tab with unclosed ghost brackets turns the ghost bracket solid dark just like Desmos!
+      if (!shift && this.solidifyNextGhost()) {
+        return true;
+      }
       if (this.stack.length > 1) {
         const top = this.stack[this.stack.length - 1];
         const slots = childSlots(top.node);
@@ -1016,6 +1062,28 @@
         }
 
         if (isHere && this.pos === i + 1) span.appendChild(makeCaret());
+      }
+
+      // Render light-grey ghost closing brackets for any unclosed (, [, { (exact Desmos feel!)
+      const ghosts = computeGhostClosers(arr);
+      for (let gIdx = 0; gIdx < ghosts.length; gIdx++) {
+        const gEl = document.createElement("span");
+        gEl.className = "mq-ch mq-ghost";
+        gEl.textContent = ghosts[gIdx];
+        gEl.title = "Press Tab or → to close bracket";
+        gEl.addEventListener("mousedown", (ev) => {
+          ev.stopPropagation();
+          this.stack = pathSoFar.slice();
+          this.pos = arr.length;
+          // Solidify clicked ghost bracket(s) up to and including gIdx
+          for (let k = 0; k <= gIdx; k++) {
+            arr.push(makeCh(ghosts[k]));
+          }
+          this.pos = arr.length;
+          this.focus();
+          this.emitChange();
+        });
+        span.appendChild(gEl);
       }
 
       span.addEventListener("mousedown", (ev) => {

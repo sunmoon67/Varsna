@@ -824,6 +824,17 @@ html, body {
   font-weight: 600;
 }
 
+.mq-ch.mq-ghost {
+  color: var(--text-muted);
+  opacity: 0.42;
+  cursor: pointer;
+  transition: color 0.1s, opacity 0.1s;
+}
+
+.mq-ch.mq-ghost:hover {
+  opacity: 0.72;
+}
+
 .mq-selected {
   background: rgba(47, 114, 220, 0.24);
   border-radius: 3px;
