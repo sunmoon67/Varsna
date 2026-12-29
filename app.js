@@ -1752,14 +1752,67 @@
           if (info && info.tableReg) {
             const { reg } = info.tableReg;
             const eqWrap = document.createElement("div");
-            let rhsPretty = (item.tableRegression.split("~")[1] || "").trim();
+            let rhsRaw = (item.tableRegression.split("~")[1] || "").trim();
+            let rhsExpr = rhsRaw;
             for (const [k, v] of Object.entries(reg.params || {})) {
-              rhsPretty = rhsPretty.replace(new RegExp(`\\b${k}\\b`, "g"), M.formatNumber(v, 3));
+              const prettyV = M.formatNumber(v, 3);
+              const exprV = Number.isFinite(v)
+                ? (Math.abs(v) < 1e-10 ? "0" : String(Number(v.toFixed(4))))
+                : prettyV;
+              rhsRaw = rhsRaw.replace(new RegExp(`\\b${k}\\b`, "g"), prettyV);
+              rhsExpr = rhsExpr.replace(new RegExp(`\\b${k}\\b`, "g"), exprV);
             }
-            rhsPretty = prettyMath(rhsPretty.replace(new RegExp(`\\b${item.xCol}\\b`, "g"), "x"))
+            const rhsPretty = prettyMath(rhsRaw.replace(new RegExp(`\\b${item.xCol}\\b`, "g"), "x"))
               .replace(/·x/g, "x")
-              .replace(/\+\s*-/g, "− ");
-            eqWrap.innerHTML = `<div class="desmos-reg-section-label">EQUATION</div><div class="desmos-reg-eq">y = ${rhsPretty}</div>`;
+              .replace(/\+\s*-/g, "− ")
+              .replace(/-\s*-/g, "+ ");
+            rhsExpr = rhsExpr
+              .replace(new RegExp(`\\b${item.xCol}\\b`, "g"), "x")
+              .replace(/\+\s*-/g, "- ")
+              .replace(/-\s*-/g, "+ ")
+              .replace(/\s*\*\s*/g, "*");
+
+            const eqLabelRow = document.createElement("div");
+            eqLabelRow.className = "desmos-reg-eq-label-row";
+            const eqLabel = document.createElement("div");
+            eqLabel.className = "desmos-reg-section-label";
+            eqLabel.textContent = "EQUATION";
+            const copyEqBtn = document.createElement("button");
+            copyEqBtn.type = "button";
+            copyEqBtn.className = "reg-copy-eq-btn";
+            copyEqBtn.title = "Put equation into a new expression line";
+            copyEqBtn.setAttribute("aria-label", "Put equation into a new expression line");
+            copyEqBtn.innerHTML =
+              `<svg viewBox="0 0 18 18" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
+              `<path d="M10.5 3.5H4.5a1.5 1.5 0 0 0-1.5 1.5v8.5A1.5 1.5 0 0 0 4.5 15h8.5a1.5 1.5 0 0 0 1.5-1.5V9"/>` +
+              `<path d="M11 3h4v4"/>` +
+              `<path d="M8.5 9.5L15 3"/>` +
+              `</svg>`;
+            copyEqBtn.onclick = (e) => {
+              e.stopPropagation();
+              pushUndo();
+              const newItem = makeItem({
+                type: "expr",
+                expr: `y = ${rhsExpr}`,
+                color: item.color,
+                folderId: item.folderId || null,
+              });
+              const tIdx = items.findIndex((it) => it.id === item.id);
+              if (tIdx >= 0) items.splice(tIdx + 1, 0, newItem);
+              else items.push(newItem);
+              focusedItemId = newItem.id;
+              recomputeAll();
+              renderExpressionList();
+              requestDraw();
+              saveToStorage();
+              const ed = editorsById.get(newItem.id);
+              if (ed) ed.focus();
+            };
+            eqLabelRow.append(eqLabel, copyEqBtn);
+            const eqVal = document.createElement("div");
+            eqVal.className = "desmos-reg-eq";
+            eqVal.innerHTML = `y = ${rhsPretty}`;
+            eqWrap.append(eqLabelRow, eqVal);
             regCardBody.appendChild(eqWrap);
 
             const cols = document.createElement("div");

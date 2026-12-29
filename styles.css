@@ -1391,6 +1391,38 @@ body[data-theme="dark"] .data-table thead th {
   gap: 8px;
 }
 
+.desmos-reg-eq-label-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 2px;
+}
+
+.desmos-reg-eq-label-row .desmos-reg-section-label {
+  margin-bottom: 0;
+}
+
+.reg-copy-eq-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.reg-copy-eq-btn:hover {
+  background: var(--surface-alt);
+  border-color: var(--border-strong);
+  color: #2f72dc;
+}
+
 /* ── Desmos-style Image Row Card ────────────────────────────────────────── */
 .img-gutter-thumb {
   width: 30px;
