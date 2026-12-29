@@ -145,9 +145,14 @@
         showMinorGrid: true,
         polarGrid: false,
         showAxes: true,
+        showXAxis: true,
+        showYAxis: true,
         showNumbers: true,
-        showArrows: true,
+        showArrows: false,
         piStep: false,
+        xStep: "",
+        yStep: "",
+        lockViewport: false,
         xLabel: "x",
         yLabel: "y",
         projector: false,
@@ -227,9 +232,26 @@
       const rawXStep = (xSpan / Math.max(1, this.width)) * 88;
       const rawYStep = (ySpan / Math.max(1, this.height)) * 78;
 
-      const xStep = this.options.piStep ? nicePiStep(rawXStep) : niceStep(rawXStep);
-      const yStep = niceStep(rawYStep);
-      const minorDiv = this.options.piStep ? 2 : 5;
+      const parseStepVal = (raw) => {
+        if (raw === null || raw === undefined) return NaN;
+        const s = String(raw).trim().toLowerCase().replace(/π/g, "pi");
+        if (!s) return NaN;
+        if (s === "pi") return Math.PI;
+        const m = /^([0-9.]*)\s*\*?\s*pi\s*(?:\/\s*([0-9.]+))?$/.exec(s);
+        if (m) {
+          const num = m[1] ? parseFloat(m[1]) : 1;
+          const den = m[2] ? parseFloat(m[2]) : 1;
+          if (Number.isFinite(num) && Number.isFinite(den) && den > 0) return (num * Math.PI) / den;
+        }
+        const v = parseFloat(s);
+        return Number.isFinite(v) && v > 0 ? v : NaN;
+      };
+      const customXStep = parseStepVal(this.options.xStep);
+      const customYStep = parseStepVal(this.options.yStep);
+      const isPiX = this.options.piStep || (typeof this.options.xStep === "string" && /pi|π/i.test(this.options.xStep));
+      const xStep = Number.isFinite(customXStep) ? customXStep : (this.options.piStep ? nicePiStep(rawXStep) : niceStep(rawXStep));
+      const yStep = Number.isFinite(customYStep) ? customYStep : niceStep(rawYStep);
+      const minorDiv = isPiX ? 2 : 5;
       const lineScale = this.options.projector ? 1.5 : 1;
 
       if (this.options.showGrid && this.options.polarGrid) {
@@ -265,7 +287,9 @@
         ctx.stroke();
       }
 
-      if (!this.options.showAxes) return;
+      const showX = this.options.showAxes !== false && this.options.showXAxis !== false;
+      const showY = this.options.showAxes !== false && this.options.showYAxis !== false;
+      if (!showX && !showY) return;
 
       const ox = this.xToScreen(0);
       const oy = this.yToScreen(0);
@@ -275,11 +299,11 @@
       ctx.beginPath();
       ctx.strokeStyle = pal.axis;
       ctx.lineWidth = 1.6 * lineScale;
-      if (oy >= 0 && oy <= this.height) {
+      if (showX && oy >= 0 && oy <= this.height) {
         const sy = Math.round(oy) + 0.5;
         ctx.moveTo(0, sy); ctx.lineTo(this.width, sy);
       }
-      if (ox >= 0 && ox <= this.width) {
+      if (showY && ox >= 0 && ox <= this.width) {
         const sx = Math.round(ox) + 0.5;
         ctx.moveTo(sx, 0); ctx.lineTo(sx, this.height);
       }
@@ -287,14 +311,14 @@
 
       if (this.options.showArrows) {
         ctx.fillStyle = pal.axis;
-        if (oy >= 0 && oy <= this.height) {
+        if (showX && oy >= 0 && oy <= this.height) {
           ctx.beginPath();
           ctx.moveTo(this.width - 2, oy);
           ctx.lineTo(this.width - 11, oy - 4.5);
           ctx.lineTo(this.width - 11, oy + 4.5);
           ctx.closePath(); ctx.fill();
         }
-        if (ox >= 0 && ox <= this.width) {
+        if (showY && ox >= 0 && ox <= this.width) {
           ctx.beginPath();
           ctx.moveTo(ox, 2);
           ctx.lineTo(ox - 4.5, 11);
@@ -308,35 +332,39 @@
         ctx.font = `${this.options.projector ? "600" : "500"} ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
-        for (let x = Math.floor(vp.xMin / xStep) * xStep; x <= vp.xMax + xStep; x += xStep) {
-          if (Math.abs(x) < xStep * 1e-6) continue;
-          const sx = this.xToScreen(x);
-          if (sx < 18 || sx > this.width - 20) continue;
-          const label = formatTick(x, xStep, this.options.piStep);
-          const tw = ctx.measureText(label).width;
-          const ly = oy > this.height - 24 ? this.height - 18 : oy < 4 ? 6 : clampedOy + 5;
-          ctx.fillStyle = pal.labelBg;
-          ctx.fillRect(sx - tw / 2 - 2, ly - 1, tw + 4, fontSize + 2);
-          ctx.fillStyle = pal.label;
-          ctx.fillText(label, sx, ly);
+        if (showX) {
+          for (let x = Math.floor(vp.xMin / xStep) * xStep; x <= vp.xMax + xStep; x += xStep) {
+            if (Math.abs(x) < xStep * 1e-6) continue;
+            const sx = this.xToScreen(x);
+            if (sx < 18 || sx > this.width - 20) continue;
+            const label = formatTick(x, xStep, isPiX);
+            const tw = ctx.measureText(label).width;
+            const ly = oy > this.height - 24 ? this.height - 18 : oy < 4 ? 6 : clampedOy + 5;
+            ctx.fillStyle = pal.labelBg;
+            ctx.fillRect(sx - tw / 2 - 2, ly - 1, tw + 4, fontSize + 2);
+            ctx.fillStyle = pal.label;
+            ctx.fillText(label, sx, ly);
+          }
         }
 
         ctx.textBaseline = "middle";
-        for (let y = Math.floor(vp.yMin / yStep) * yStep; y <= vp.yMax + yStep; y += yStep) {
-          if (Math.abs(y) < yStep * 1e-6) continue;
-          const sy = this.yToScreen(y);
-          if (sy < 14 || sy > this.height - 14) continue;
-          const label = formatTick(y, yStep, false);
-          const tw = ctx.measureText(label).width;
-          const rx = ox < 34 ? 6 : ox > this.width - 10 ? this.width - 8 : clampedOx - 7;
-          ctx.textAlign = ox < 34 ? "left" : "right";
-          ctx.fillStyle = pal.labelBg;
-          ctx.fillRect(ox < 34 ? rx - 2 : rx - tw - 2, sy - fontSize / 2 - 1, tw + 4, fontSize + 2);
-          ctx.fillStyle = pal.label;
-          ctx.fillText(label, rx, sy);
+        if (showY) {
+          for (let y = Math.floor(vp.yMin / yStep) * yStep; y <= vp.yMax + yStep; y += yStep) {
+            if (Math.abs(y) < yStep * 1e-6) continue;
+            const sy = this.yToScreen(y);
+            if (sy < 14 || sy > this.height - 14) continue;
+            const label = formatTick(y, yStep, false);
+            const tw = ctx.measureText(label).width;
+            const rx = ox < 34 ? 6 : ox > this.width - 10 ? this.width - 8 : clampedOx - 7;
+            ctx.textAlign = ox < 34 ? "left" : "right";
+            ctx.fillStyle = pal.labelBg;
+            ctx.fillRect(ox < 34 ? rx - 2 : rx - tw - 2, sy - fontSize / 2 - 1, tw + 4, fontSize + 2);
+            ctx.fillStyle = pal.label;
+            ctx.fillText(label, rx, sy);
+          }
         }
 
-        if (ox >= 14 && ox <= this.width - 8 && oy >= 8 && oy <= this.height - 18) {
+        if ((showX || showY) && ox >= 14 && ox <= this.width - 8 && oy >= 8 && oy <= this.height - 18) {
           ctx.textAlign = "right";
           ctx.textBaseline = "top";
           ctx.fillStyle = pal.labelBg;
@@ -348,11 +376,11 @@
 
       ctx.font = `italic 500 ${this.options.projector ? 16.5 : 14.5}px "Times New Roman", Times, serif`;
       ctx.fillStyle = pal.label;
-      if (oy >= 6 && oy <= this.height - 20) {
+      if (showX && oy >= 6 && oy <= this.height - 20) {
         ctx.textAlign = "right"; ctx.textBaseline = "bottom";
         ctx.fillText("x", this.width - 10, oy - 7);
       }
-      if (ox >= 6 && ox <= this.width - 24) {
+      if (showY && ox >= 6 && ox <= this.width - 24) {
         ctx.textAlign = "left"; ctx.textBaseline = "top";
         ctx.fillText("y", ox + 9, 8);
       }

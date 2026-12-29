@@ -105,30 +105,108 @@
           <button id="btn-square" class="fab" title="Square Grid (1:1 aspect ratio)">1:1</button>
         </div>
 
-        <!-- Settings Popover -->
-        <div id="settings-popover" class="popover settings-popover hidden">
-          <div class="settings-section">
-            <label class="toggle-row"><input type="checkbox" id="opt-projector" /> Projector Mode</label>
-            <label class="toggle-row"><input type="checkbox" id="opt-grid" checked /> Grid</label>
-            <label class="toggle-row"><input type="checkbox" id="opt-minor" checked /> Minor Gridlines</label>
-            <label class="toggle-row"><input type="checkbox" id="opt-polar" /> Polar Grid</label>
-            <label class="toggle-row"><input type="checkbox" id="opt-axes" checked /> Axes</label>
-            <label class="toggle-row"><input type="checkbox" id="opt-numbers" checked /> Axis Numbers</label>
-            <label class="toggle-row"><input type="checkbox" id="opt-arrows" checked /> Arrows</label>
-            <label class="toggle-row"><input type="checkbox" id="opt-pi" /> π-Radians X-Axis</label>
+        <!-- Settings Popover (Desmos Graph Settings layout) -->
+        <div id="settings-popover" class="popover settings-popover ds-settings hidden">
+          <div class="ds-set-arrow" aria-hidden="true"></div>
+
+          <!-- Top A / A Projector Mode toggle + Reverse contrast -->
+          <div class="ds-set-section">
+            <div class="ds-seg-group" role="group" aria-label="Display size">
+              <button type="button" id="opt-size-normal" class="ds-seg-btn active" title="Standard Display">
+                <span class="ds-a-sm">A</span>
+              </button>
+              <button type="button" id="opt-size-large" class="ds-seg-btn" title="Projector Mode">
+                <span class="ds-a-lg">A</span>
+              </button>
+            </div>
+            <label class="ds-check-row"><input type="checkbox" id="opt-reverse-contrast" /><span>Reverse contrast</span></label>
           </div>
-          <div class="settings-section">
-            <div class="section-title">Axis Bounds</div>
-            <div class="bounds-grid">
-              <label>x min <input type="number" step="any" id="bound-xmin" /></label>
-              <label>x max <input type="number" step="any" id="bound-xmax" /></label>
-              <label>y min <input type="number" step="any" id="bound-ymin" /></label>
-              <label>y max <input type="number" step="any" id="bound-ymax" /></label>
+
+          <!-- Grid section -->
+          <div class="ds-set-section">
+            <div class="ds-grid-layout">
+              <div class="ds-grid-left">
+                <label class="ds-check-row"><input type="checkbox" id="opt-grid" checked /><span>Grid</span></label>
+                <div class="ds-grid-icons">
+                  <button type="button" id="opt-grid-cart" class="ds-grid-circle active" title="Cartesian Grid" aria-label="Cartesian Grid">
+                    <svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+                      <circle cx="18" cy="18" r="16" fill="currentColor" class="ds-gc-bg"/>
+                      <g stroke="currentColor" class="ds-gc-lines" stroke-width="1">
+                        <line x1="2" y1="12" x2="34" y2="12"/><line x1="2" y1="18" x2="34" y2="18"/><line x1="2" y1="24" x2="34" y2="24"/>
+                        <line x1="6" y1="6" x2="30" y2="6"/><line x1="6" y1="30" x2="30" y2="30"/>
+                        <line x1="12" y1="2" x2="12" y2="34"/><line x1="18" y1="2" x2="18" y2="34"/><line x1="24" y1="2" x2="24" y2="34"/>
+                        <line x1="6" y1="6" x2="6" y2="30"/><line x1="30" y1="6" x2="30" y2="30"/>
+                      </g>
+                      <circle cx="18" cy="18" r="16" fill="none" stroke="currentColor" class="ds-gc-ring" stroke-width="1.2"/>
+                    </svg>
+                  </button>
+                  <button type="button" id="opt-grid-polar" class="ds-grid-circle" title="Polar Grid" aria-label="Polar Grid">
+                    <svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+                      <circle cx="18" cy="18" r="16" fill="currentColor" class="ds-gc-bg"/>
+                      <g fill="none" stroke="currentColor" class="ds-gc-lines" stroke-width="0.9">
+                        <circle cx="18" cy="18" r="5.5"/><circle cx="18" cy="18" r="11"/>
+                        <line x1="2" y1="18" x2="34" y2="18"/><line x1="18" y1="2" x2="18" y2="34"/>
+                        <line x1="6.7" y1="6.7" x2="29.3" y2="29.3"/><line x1="29.3" y1="6.7" x2="6.7" y2="29.3"/>
+                      </g>
+                      <circle cx="18" cy="18" r="16" fill="none" stroke="currentColor" class="ds-gc-ring" stroke-width="1.2"/>
+                    </svg>
+                  </button>
+                </div>
+                <label class="ds-check-row ds-arrows-row"><input type="checkbox" id="opt-arrows" /><span>Arrows</span></label>
+              </div>
+              <div class="ds-grid-right">
+                <label class="ds-check-row"><input type="checkbox" id="opt-numbers" checked /><span>Axis Numbers</span></label>
+                <label class="ds-check-row"><input type="checkbox" id="opt-minor" checked /><span>Minor Gridlines</span></label>
+              </div>
             </div>
           </div>
-          <div class="settings-section angle-row">
-            <button data-angle="rad" class="seg-btn active">Radians</button>
-            <button data-angle="deg" class="seg-btn">Degrees</button>
+
+          <!-- X-Axis section -->
+          <div class="ds-set-section">
+            <label class="ds-check-row ds-axis-head"><input type="checkbox" id="opt-xaxis" checked /><span>X-Axis</span></label>
+            <div class="ds-range-row">
+              <input type="number" step="any" id="bound-xmin" class="ds-line-inp" aria-label="X minimum" />
+              <span class="ds-ineq">≤ <i>x</i> ≤</span>
+              <input type="number" step="any" id="bound-xmax" class="ds-line-inp" aria-label="X maximum" />
+              <span class="ds-step-lbl">Step:</span>
+              <input type="text" id="opt-xstep" class="ds-step-inp" placeholder="" aria-label="X step" />
+            </div>
+          </div>
+
+          <!-- Y-Axis section -->
+          <div class="ds-set-section">
+            <label class="ds-check-row ds-axis-head"><input type="checkbox" id="opt-yaxis" checked /><span>Y-Axis</span></label>
+            <div class="ds-range-row">
+              <input type="number" step="any" id="bound-ymin" class="ds-line-inp" aria-label="Y minimum" />
+              <span class="ds-ineq">≤ <i>y</i> ≤</span>
+              <input type="number" step="any" id="bound-ymax" class="ds-line-inp" aria-label="Y maximum" />
+              <span class="ds-step-lbl">Step:</span>
+              <input type="text" id="opt-ystep" class="ds-step-inp" placeholder="" aria-label="Y step" />
+            </div>
+          </div>
+
+          <!-- Collapsible More Options -->
+          <div class="ds-set-section ds-more-wrap">
+            <button type="button" id="btn-more-options" class="ds-more-toggle" aria-expanded="false">
+              <span class="ds-caret">▸</span> More Options
+            </button>
+            <div id="more-options-body" class="ds-more-body hidden">
+              <label class="ds-check-row"><input type="checkbox" id="opt-lock-vp" /><span>Lock Viewport</span></label>
+            </div>
+          </div>
+
+          <!-- Hidden compatibility checkboxes kept synced for existing code paths -->
+          <input type="checkbox" id="opt-projector" hidden />
+          <input type="checkbox" id="opt-polar" hidden />
+          <input type="checkbox" id="opt-axes" checked hidden />
+          <input type="checkbox" id="opt-pi" hidden />
+
+          <!-- Bottom Radians / Degrees toggle -->
+          <div class="ds-set-section ds-angle-sec">
+            <div class="ds-seg-group" role="group" aria-label="Angle mode">
+              <button type="button" data-angle="rad" class="ds-seg-btn seg-btn active">Radians</button>
+              <button type="button" data-angle="deg" class="ds-seg-btn seg-btn">Degrees</button>
+            </div>
           </div>
         </div>
 

@@ -2912,6 +2912,8 @@
     if (iconEl) iconEl.innerHTML = theme === "dark" ? SUN_ICON : MOON_ICON;
     const btnEl = $("btn-theme");
     if (btnEl) btnEl.title = theme === "dark" ? "Switch to Light mode" : "Switch to Dark mode";
+    const rcEl = $("opt-reverse-contrast");
+    if (rcEl) rcEl.checked = theme === "dark";
     requestDraw();
     if (persist) saveToStorage();
   }
@@ -2925,14 +2927,24 @@
 
   function syncSettingsUI() {
     const o = renderer.options;
-    $("opt-projector").checked = o.projector;
-    $("opt-grid").checked = o.showGrid;
-    $("opt-minor").checked = o.showMinorGrid;
-    $("opt-polar").checked = o.polarGrid;
-    $("opt-axes").checked = o.showAxes;
-    $("opt-numbers").checked = o.showNumbers;
-    $("opt-arrows").checked = o.showArrows;
-    $("opt-pi").checked = o.piStep;
+    $("opt-projector").checked = Boolean(o.projector);
+    if ($("opt-size-normal")) $("opt-size-normal").classList.toggle("active", !o.projector);
+    if ($("opt-size-large")) $("opt-size-large").classList.toggle("active", Boolean(o.projector));
+    if ($("opt-reverse-contrast")) $("opt-reverse-contrast").checked = theme === "dark";
+    $("opt-grid").checked = Boolean(o.showGrid);
+    $("opt-minor").checked = Boolean(o.showMinorGrid);
+    $("opt-polar").checked = Boolean(o.polarGrid);
+    if ($("opt-grid-cart")) $("opt-grid-cart").classList.toggle("active", !o.polarGrid);
+    if ($("opt-grid-polar")) $("opt-grid-polar").classList.toggle("active", Boolean(o.polarGrid));
+    $("opt-axes").checked = o.showAxes !== false;
+    if ($("opt-xaxis")) $("opt-xaxis").checked = o.showXAxis !== false;
+    if ($("opt-yaxis")) $("opt-yaxis").checked = o.showYAxis !== false;
+    $("opt-numbers").checked = Boolean(o.showNumbers);
+    $("opt-arrows").checked = Boolean(o.showArrows);
+    $("opt-pi").checked = Boolean(o.piStep);
+    if ($("opt-xstep")) $("opt-xstep").value = o.xStep || "";
+    if ($("opt-ystep")) $("opt-ystep").value = o.yStep || "";
+    if ($("opt-lock-vp")) $("opt-lock-vp").checked = Boolean(o.lockViewport);
     syncBoundsInputs();
   }
 
@@ -3019,6 +3031,7 @@
   }
 
   function zoomAt(sx, sy, factor, smooth = false) {
+    if (renderer.options.lockViewport) return;
     const vp = renderer.viewport;
     const mx = renderer.screenToX(sx);
     const my = renderer.screenToY(sy);
@@ -3040,6 +3053,7 @@
   }
 
   canvas.addEventListener("dblclick", (e) => {
+    if (renderer.options.lockViewport) return;
     const rect = canvas.getBoundingClientRect();
     zoomAt(e.clientX - rect.left, e.clientY - rect.top, 0.55, true);
   });
@@ -3140,6 +3154,7 @@
       return;
     }
 
+    if (renderer.options.lockViewport) return;
     panState = {
       startX: sx,
       startY: sy,
@@ -3382,6 +3397,7 @@
 
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
+    if (renderer.options.lockViewport) return;
     const rect = canvas.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
@@ -3636,9 +3652,10 @@
     savedViaButton = true;
   };
 
-  $("btn-zoom-in").onclick = () => zoomAt(renderer.width / 2, renderer.height / 2, 0.72, true);
-  $("btn-zoom-out").onclick = () => zoomAt(renderer.width / 2, renderer.height / 2, 1.38, true);
+  $("btn-zoom-in").onclick = () => { if (!renderer.options.lockViewport) zoomAt(renderer.width / 2, renderer.height / 2, 0.72, true); };
+  $("btn-zoom-out").onclick = () => { if (!renderer.options.lockViewport) zoomAt(renderer.width / 2, renderer.height / 2, 1.38, true); };
   $("btn-home").onclick = () => {
+    if (renderer.options.lockViewport) return;
     const target = { xMin: -10, xMax: 10, yMin: -7, yMax: 7 };
     const desiredYSpan = (target.xMax - target.xMin) * (renderer.height / Math.max(1, renderer.width));
     target.yMin = -desiredYSpan / 2;
@@ -3646,6 +3663,7 @@
     animateViewportTo(target, 280);
   };
   $("btn-square").onclick = () => {
+    if (renderer.options.lockViewport) return;
     const vp = renderer.viewport;
     const cy = (vp.yMin + vp.yMax) / 2;
     const desiredYSpan = (vp.xMax - vp.xMin) * (renderer.height / Math.max(1, renderer.width));
@@ -3721,22 +3739,88 @@
   angleIndicatorEl.onclick = () => setAngle(angleMode === "rad" ? "deg" : "rad");
   document.querySelectorAll("[data-angle]").forEach((btn) => { btn.onclick = () => setAngle(btn.dataset.angle); });
 
-  // Settings checkboxes & bounds
+  // Settings checkboxes, Desmos toggles & bounds
   const optMap = {
     "opt-projector": "projector",
     "opt-grid": "showGrid",
     "opt-minor": "showMinorGrid",
     "opt-polar": "polarGrid",
     "opt-axes": "showAxes",
+    "opt-xaxis": "showXAxis",
+    "opt-yaxis": "showYAxis",
     "opt-numbers": "showNumbers",
     "opt-arrows": "showArrows",
     "opt-pi": "piStep",
+    "opt-lock-vp": "lockViewport",
   };
   for (const [id, key] of Object.entries(optMap)) {
-    $(id).onchange = () => {
-      renderer.options[key] = $(id).checked;
+    const el = $(id);
+    if (!el) continue;
+    el.onchange = () => {
+      renderer.options[key] = el.checked;
+      syncSettingsUI();
       requestDraw();
       saveToStorage();
+    };
+  }
+  if ($("opt-size-normal")) {
+    $("opt-size-normal").onclick = () => {
+      renderer.options.projector = false;
+      syncSettingsUI();
+      requestDraw();
+      saveToStorage();
+    };
+  }
+  if ($("opt-size-large")) {
+    $("opt-size-large").onclick = () => {
+      renderer.options.projector = true;
+      syncSettingsUI();
+      requestDraw();
+      saveToStorage();
+    };
+  }
+  if ($("opt-reverse-contrast")) {
+    $("opt-reverse-contrast").onchange = () => {
+      setTheme($("opt-reverse-contrast").checked ? "dark" : "light");
+    };
+  }
+  if ($("opt-grid-cart")) {
+    $("opt-grid-cart").onclick = () => {
+      renderer.options.polarGrid = false;
+      syncSettingsUI();
+      requestDraw();
+      saveToStorage();
+    };
+  }
+  if ($("opt-grid-polar")) {
+    $("opt-grid-polar").onclick = () => {
+      renderer.options.polarGrid = true;
+      syncSettingsUI();
+      requestDraw();
+      saveToStorage();
+    };
+  }
+  if ($("opt-xstep")) {
+    $("opt-xstep").onchange = () => {
+      renderer.options.xStep = $("opt-xstep").value.trim();
+      requestDraw();
+      saveToStorage();
+    };
+  }
+  if ($("opt-ystep")) {
+    $("opt-ystep").onchange = () => {
+      renderer.options.yStep = $("opt-ystep").value.trim();
+      requestDraw();
+      saveToStorage();
+    };
+  }
+  if ($("btn-more-options")) {
+    $("btn-more-options").onclick = () => {
+      const bodyEl = $("more-options-body");
+      const open = bodyEl.classList.toggle("hidden") === false;
+      $("btn-more-options").setAttribute("aria-expanded", String(open));
+      const caret = $("btn-more-options").querySelector(".ds-caret");
+      if (caret) caret.textContent = open ? "▾" : "▸";
     };
   }
 
