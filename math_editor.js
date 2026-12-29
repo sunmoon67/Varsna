@@ -601,9 +601,10 @@
       // Check instant keyword conversions (only at top level for row types)
       const word = this.wordBeforeCursor();
       const lower = word.toLowerCase();
-      if (this.stack.length === 1 && this.root.items.length === word.length) {
-        if (lower === "table" || lower === "note" || lower === "folder") {
-          if (this.onSpecialRow(lower)) return;
+      if (this.stack.length === 1) {
+        const fullLower = serializeItems(this.root.items).trim().toLowerCase();
+        if (fullLower === "table" || fullLower === "note" || fullLower === "folder") {
+          if (this.onSpecialRow(fullLower)) return;
         }
       }
 

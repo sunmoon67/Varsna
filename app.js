@@ -2142,7 +2142,8 @@
           onSpecialRow: (kind) => {
             pushUndo();
             const idx = items.findIndex((x) => x.id === item.id);
-            const replacement = makeItem({ type: kind, folderId: item.folderId });
+            if (idx < 0) return false;
+            const replacement = makeItem({ type: kind, color: item.color, folderId: item.folderId });
             items[idx] = replacement;
             focusedItemId = replacement.id;
             hideAutocomplete();
@@ -2150,6 +2151,10 @@
             renderExpressionList();
             requestDraw();
             saveToStorage();
+            if (kind === "table") {
+              const firstCell = document.querySelector(`[data-cell="${replacement.id}_x_0"]`);
+              if (firstCell) firstCell.focus();
+            }
             return true;
           },
           onChange: (exprStr, treeJson) => {
@@ -3604,7 +3609,12 @@
         focusedItemId = created.id;
         recomputeAll();
         renderExpressionList();
-        if (created.type === "expr") focusExprInput(created.id);
+        if (created.type === "expr") {
+          focusExprInput(created.id);
+        } else if (created.type === "table") {
+          const firstCell = document.querySelector(`[data-cell="${created.id}_x_0"]`);
+          if (firstCell) firstCell.focus();
+        }
         $("add-menu").classList.add("hidden");
         requestDraw();
         saveToStorage();
