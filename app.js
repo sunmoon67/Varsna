@@ -1803,6 +1803,24 @@
           }
         };
 
+        const handleCellEnter = (col, rIdx, e) => {
+          if (e.key !== "Enter" || e.shiftKey) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const nextIdx = rIdx + 1;
+          const nextSelector = `[data-cell="${item.id}_${col}_${nextIdx}"]`;
+          if (nextIdx >= item.rows.length) {
+            item.rows.push({ x: "", y: "" });
+            renderExpressionList();
+            saveToStorage();
+          }
+          const nextEl = document.querySelector(nextSelector);
+          if (nextEl) {
+            nextEl.focus();
+            nextEl.setSelectionRange(nextEl.value.length, nextEl.value.length);
+          }
+        };
+
         item.rows.forEach((r, rIdx) => {
           const tr = document.createElement("tr");
           const tdX = document.createElement("td");
@@ -1810,6 +1828,8 @@
           inX.type = "text";
           inX.value = r.x;
           inX.dataset.cell = `${item.id}_x_${rIdx}`;
+          inX.onfocus = () => { focusedItemId = item.id; focusedSubInputEl = inX; };
+          inX.onkeydown = (e) => handleCellEnter("x", rIdx, e);
           inX.oninput = () => { r.x = inX.value; recomputeAll(); fillRegBody(); requestDraw(); saveToStorage(); maybeAppendRow(rIdx); };
           tdX.appendChild(inX);
 
@@ -1818,6 +1838,8 @@
           inY.type = "text";
           inY.value = r.y;
           inY.dataset.cell = `${item.id}_y_${rIdx}`;
+          inY.onfocus = () => { focusedItemId = item.id; focusedSubInputEl = inY; };
+          inY.onkeydown = (e) => handleCellEnter("y", rIdx, e);
           inY.oninput = () => { r.y = inY.value; recomputeAll(); fillRegBody(); requestDraw(); saveToStorage(); maybeAppendRow(rIdx); };
           tdY.appendChild(inY);
 
