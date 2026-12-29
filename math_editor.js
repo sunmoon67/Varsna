@@ -673,6 +673,13 @@
       if (str === "int(" || str === "∫(") { this.insertIntegral(); return; }
       if (str === "/") { this.insertFrac(); return; }
 
+      // Route single characters from the on-screen ABC/math keypad through insertChar
+      // so table, note, folder, int, sqrt, pi, auto-subscripts, and <=/>= all work identically!
+      if (str.length === 1) {
+        this.insertChar(str);
+        return;
+      }
+
       // For multi-char strings containing ^, _, sqrt, insert parsed nodes
       if (/[\^_]|sqrt\(|int\(|deriv\(/.test(str)) {
         const nodes = parseItems(str);
@@ -686,6 +693,13 @@
       for (let i = 0; i < str.length; i++) {
         this.activeArr().splice(this.pos, 0, makeCh(str[i]));
         this.pos++;
+      }
+      // Check keyword row conversion on pasted plain text too (e.g. "table", "note", "folder")
+      if (this.stack.length === 1) {
+        const full = serializeItems(this.root.items).trim().toLowerCase();
+        if (full === "table" || full === "note" || full === "folder") {
+          if (this.onSpecialRow(full)) return;
+        }
       }
       this.emitChange();
     }
@@ -915,7 +929,18 @@
         this.backspace();
         return;
       }
-      if (e.key === "Enter") { e.preventDefault(); this.selectAll = false; this.onEnter(); return; }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        this.selectAll = false;
+        if (this.stack.length === 1) {
+          const full = serializeItems(this.root.items).trim().toLowerCase();
+          if (full === "table" || full === "note" || full === "folder") {
+            if (this.onSpecialRow(full)) return;
+          }
+        }
+        this.onEnter();
+        return;
+      }
       if (e.key === " ") {
         this.selectAll = false;
         // Space exits superscript/subscript/frac denominator cleanly like Desmos!
