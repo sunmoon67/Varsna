@@ -809,7 +809,7 @@
         type: "table",
         xCol: spec.xCol || `x${idx}`,
         yCol: spec.yCol || `y${idx}`,
-        rows: spec.rows ? spec.rows.map((r) => ({ x: String(r.x), y: String(r.y) })) : [{ x: "0", y: "0" }, { x: "1", y: "1" }, { x: "2", y: "4" }],
+        rows: spec.rows ? spec.rows.map((r) => ({ x: String(r.x), y: String(r.y) })) : [{ x: "", y: "" }, { x: "", y: "" }],
         color: spec.color || pickColor(),
         visible: spec.visible !== false,
         connectPoints: Boolean(spec.connectPoints),
@@ -2121,12 +2121,12 @@
     { key: "histogram", insert: "histogram(", desc: "Histogram chart" },
     { key: "boxplot", insert: "boxplot(", desc: "Box & whisker plot" },
     { key: "dotplot", insert: "dotplot(", desc: "Dot plot" },
-    { key: "normaldist", insert: "normaldist(0, 1, -1, 1)", desc: "Normal distribution" },
-    { key: "tdist", insert: "tdist(10, -2, 2)", desc: "Student t-distribution" },
-    { key: "chisqdist", insert: "chisqdist(4, 0, 9.49)", desc: "Chi-square distribution" },
-    { key: "uniformdist", insert: "uniformdist(0, 10, 2, 6)", desc: "Uniform distribution" },
-    { key: "binomialdist", insert: "binomialdist(10, 0.5, 4, 7)", desc: "Binomial distribution" },
-    { key: "poissondist", insert: "poissondist(4, 2, 6)", desc: "Poisson distribution" },
+    { key: "normaldist", insert: "normaldist(", desc: "Normal distribution" },
+    { key: "tdist", insert: "tdist(", desc: "Student t-distribution" },
+    { key: "chisqdist", insert: "chisqdist(", desc: "Chi-square distribution" },
+    { key: "uniformdist", insert: "uniformdist(", desc: "Uniform distribution" },
+    { key: "binomialdist", insert: "binomialdist(", desc: "Binomial distribution" },
+    { key: "poissondist", insert: "poissondist(", desc: "Poisson distribution" },
     { key: "mean", insert: "mean(", desc: "Mean" },
     { key: "median", insert: "median(", desc: "Median" },
     { key: "min", insert: "min(", desc: "Minimum" },
@@ -2326,7 +2326,7 @@
     { title: "STATISTICS", items: ["mean(", "median(", "min(", "max(", "length(", "total(", "quartile(", "quantile(", "stdev(", "stdevp(", "var(", "varp(", "mad(", "cov(", "covp(", "corr("] },
     { title: "LIST OPERATIONS", items: ["repeat(", "join(", "sort(", "shuffle(", "unique("] },
     { title: "VISUALIZATIONS", items: ["histogram(", "dotplot(", "boxplot("] },
-    { title: "PROBABILITY DISTRIBUTIONS", items: ["normaldist(0, 1, -1, 1)", "tdist(10, -2, 2)", "chisqdist(4, 0, 9.49)", "uniformdist(0, 10, 2, 6)", "binomialdist(10, 0.5, 4, 7)", "poissondist(4, 2, 6)"] },
+    { title: "PROBABILITY DISTRIBUTIONS", items: ["normaldist(", "tdist(", "chisqdist(", "uniformdist(", "binomialdist(", "poissondist("] },
     { title: "CALCULUS", items: [
       { label: "exp", ins: "exp(" },
       { label: "ln", ins: "ln(" },
@@ -2922,13 +2922,13 @@
         const kind = btn.dataset.add;
         let created;
         if (kind === "integral") {
-          created = makeItem({ type: "expr", expr: "int(sin(x), x, 0, pi)", integral: { lo: "0", hi: "π", body: "sin(x)", v: "x" } });
+          created = makeItem({ type: "expr", expr: "", mathTree: [{ t: "int", lo: [], hi: [], body: [], v: [{ t: "ch", v: "x" }] }] });
         } else if (kind === "histogram") {
-          created = makeItem({ type: "expr", expr: "histogram([1,2,2,3,3,3,4,4,5,6], 1)" });
+          created = makeItem({ type: "expr", expr: "histogram(" });
         } else if (kind === "boxplot") {
-          created = makeItem({ type: "expr", expr: "boxplot([2,3,3,4,5,6,6,7,8,10], 2, 1)" });
+          created = makeItem({ type: "expr", expr: "boxplot(" });
         } else if (kind === "normaldist") {
-          created = makeItem({ type: "expr", expr: "normaldist(0, 1, -1, 1)" });
+          created = makeItem({ type: "expr", expr: "normaldist(" });
         } else {
           created = makeItem({ type: kind });
         }
