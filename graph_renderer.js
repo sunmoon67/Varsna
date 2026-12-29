@@ -152,7 +152,11 @@
         piStep: false,
         xStep: "",
         yStep: "",
+        xScale: "linear",
+        yScale: "linear",
         lockViewport: false,
+        brailleMode: false,
+        complexMode: false,
         xLabel: "x",
         yLabel: "y",
         projector: false,
@@ -183,18 +187,42 @@
     }
 
     xToScreen(x) {
+      if (this.options.xScale === "log") {
+        if (!(x > 0)) return -1e6;
+        const lMin = Math.log10(Math.max(1e-12, this.viewport.xMin));
+        const lMax = Math.log10(Math.max(1e-11, this.viewport.xMax));
+        if (!(lMax > lMin)) return 0;
+        return ((Math.log10(x) - lMin) / (lMax - lMin)) * this.width;
+      }
       return ((x - this.viewport.xMin) / (this.viewport.xMax - this.viewport.xMin)) * this.width;
     }
 
     yToScreen(y) {
+      if (this.options.yScale === "log") {
+        if (!(y > 0)) return 1e6;
+        const lMin = Math.log10(Math.max(1e-12, this.viewport.yMin));
+        const lMax = Math.log10(Math.max(1e-11, this.viewport.yMax));
+        if (!(lMax > lMin)) return 0;
+        return ((lMax - Math.log10(y)) / (lMax - lMin)) * this.height;
+      }
       return ((this.viewport.yMax - y) / (this.viewport.yMax - this.viewport.yMin)) * this.height;
     }
 
     screenToX(sx) {
+      if (this.options.xScale === "log") {
+        const lMin = Math.log10(Math.max(1e-12, this.viewport.xMin));
+        const lMax = Math.log10(Math.max(1e-11, this.viewport.xMax));
+        return Math.pow(10, lMin + (sx / Math.max(1, this.width)) * (lMax - lMin));
+      }
       return this.viewport.xMin + (sx / this.width) * (this.viewport.xMax - this.viewport.xMin);
     }
 
     screenToY(sy) {
+      if (this.options.yScale === "log") {
+        const lMin = Math.log10(Math.max(1e-12, this.viewport.yMin));
+        const lMax = Math.log10(Math.max(1e-11, this.viewport.yMax));
+        return Math.pow(10, lMax - (sy / Math.max(1, this.height)) * (lMax - lMin));
+      }
       return this.viewport.yMax - (sy / this.height) * (this.viewport.yMax - this.viewport.yMin);
     }
 
@@ -210,11 +238,12 @@
 
     getPalette() {
       const dark = this.options.theme === "dark";
+      const braille = Boolean(this.options.brailleMode);
       return {
         bg: dark ? "#14161c" : "#ffffff",
-        gridMajor: dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.18)",
-        gridMinor: dark ? "rgba(255,255,255,0.055)" : "rgba(0,0,0,0.06)",
-        axis: dark ? "rgba(255,255,255,0.72)" : "rgba(0,0,0,0.75)",
+        gridMajor: braille ? (dark ? "rgba(255,255,255,0.45)" : "rgba(0,0,0,0.42)") : (dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.18)"),
+        gridMinor: braille ? "transparent" : (dark ? "rgba(255,255,255,0.055)" : "rgba(0,0,0,0.06)"),
+        axis: braille ? (dark ? "#ffffff" : "#000000") : (dark ? "rgba(255,255,255,0.72)" : "rgba(0,0,0,0.75)"),
         label: dark ? "#d8dde8" : "#22252c",
         labelBg: dark ? "rgba(20,22,28,0.84)" : "rgba(255,255,255,0.86)",
         keyDot: dark ? "#f1f5f9" : "#111827",
@@ -252,7 +281,20 @@
       const xStep = Number.isFinite(customXStep) ? customXStep : (this.options.piStep ? nicePiStep(rawXStep) : niceStep(rawXStep));
       const yStep = Number.isFinite(customYStep) ? customYStep : niceStep(rawYStep);
       const minorDiv = isPiX ? 2 : 5;
-      const lineScale = this.options.projector ? 1.5 : 1;
+      const lineScale = (this.options.projector ? 1.5 : 1) * (this.options.brailleMode ? 1.25 : 1);
+      const xIsLog = this.options.xScale === "log";
+      const yIsLog = this.options.yScale === "log";
+
+      const logMinX = xIsLog ? Math.log10(Math.max(1e-12, vp.xMin)) : 0;
+      const logMaxX = xIsLog ? Math.log10(Math.max(1e-11, vp.xMax)) : 0;
+      const logMinY = yIsLog ? Math.log10(Math.max(1e-12, vp.yMin)) : 0;
+      const logMaxY = yIsLog ? Math.log10(Math.max(1e-11, vp.yMax)) : 0;
+
+      const formatLogTick = (val) => {
+        if (val >= 1 && val < 1e7) return String(Math.round(val));
+        if (val >= 1e-4 && val < 1) return String(Number(val.toPrecision(1)));
+        return `1e${Math.round(Math.log10(val))}`;
+      };
 
       if (this.options.showGrid && this.options.polarGrid) {
         this._drawPolarGrid(ctx, pal, niceStep(Math.min(rawXStep, rawYStep)), lineScale);
@@ -261,28 +303,62 @@
           ctx.beginPath();
           ctx.strokeStyle = pal.gridMinor;
           ctx.lineWidth = 1;
-          const mx = xStep / minorDiv;
-          for (let x = Math.floor(vp.xMin / mx) * mx; x <= vp.xMax + mx; x += mx) {
-            const sx = Math.round(this.xToScreen(x)) + 0.5;
-            ctx.moveTo(sx, 0); ctx.lineTo(sx, this.height);
+          if (xIsLog) {
+            for (let k = Math.floor(logMinX); k <= Math.ceil(logMaxX); k++) {
+              const base = Math.pow(10, k);
+              for (let m = 2; m <= 9; m++) {
+                const sx = Math.round(this.xToScreen(m * base)) + 0.5;
+                if (sx >= 0 && sx <= this.width) { ctx.moveTo(sx, 0); ctx.lineTo(sx, this.height); }
+              }
+            }
+          } else {
+            const mx = xStep / minorDiv;
+            for (let x = Math.floor(vp.xMin / mx) * mx; x <= vp.xMax + mx; x += mx) {
+              const sx = Math.round(this.xToScreen(x)) + 0.5;
+              ctx.moveTo(sx, 0); ctx.lineTo(sx, this.height);
+            }
           }
-          const my = yStep / minorDiv;
-          for (let y = Math.floor(vp.yMin / my) * my; y <= vp.yMax + my; y += my) {
-            const sy = Math.round(this.yToScreen(y)) + 0.5;
-            ctx.moveTo(0, sy); ctx.lineTo(this.width, sy);
+          if (yIsLog) {
+            for (let k = Math.floor(logMinY); k <= Math.ceil(logMaxY); k++) {
+              const base = Math.pow(10, k);
+              for (let m = 2; m <= 9; m++) {
+                const sy = Math.round(this.yToScreen(m * base)) + 0.5;
+                if (sy >= 0 && sy <= this.height) { ctx.moveTo(0, sy); ctx.lineTo(this.width, sy); }
+              }
+            }
+          } else {
+            const my = yStep / minorDiv;
+            for (let y = Math.floor(vp.yMin / my) * my; y <= vp.yMax + my; y += my) {
+              const sy = Math.round(this.yToScreen(y)) + 0.5;
+              ctx.moveTo(0, sy); ctx.lineTo(this.width, sy);
+            }
           }
           ctx.stroke();
         }
         ctx.beginPath();
         ctx.strokeStyle = pal.gridMajor;
         ctx.lineWidth = 1 * lineScale;
-        for (let x = Math.floor(vp.xMin / xStep) * xStep; x <= vp.xMax + xStep; x += xStep) {
-          const sx = Math.round(this.xToScreen(x)) + 0.5;
-          ctx.moveTo(sx, 0); ctx.lineTo(sx, this.height);
+        if (xIsLog) {
+          for (let k = Math.floor(logMinX); k <= Math.ceil(logMaxX); k++) {
+            const sx = Math.round(this.xToScreen(Math.pow(10, k))) + 0.5;
+            if (sx >= 0 && sx <= this.width) { ctx.moveTo(sx, 0); ctx.lineTo(sx, this.height); }
+          }
+        } else {
+          for (let x = Math.floor(vp.xMin / xStep) * xStep; x <= vp.xMax + xStep; x += xStep) {
+            const sx = Math.round(this.xToScreen(x)) + 0.5;
+            ctx.moveTo(sx, 0); ctx.lineTo(sx, this.height);
+          }
         }
-        for (let y = Math.floor(vp.yMin / yStep) * yStep; y <= vp.yMax + yStep; y += yStep) {
-          const sy = Math.round(this.yToScreen(y)) + 0.5;
-          ctx.moveTo(0, sy); ctx.lineTo(this.width, sy);
+        if (yIsLog) {
+          for (let k = Math.floor(logMinY); k <= Math.ceil(logMaxY); k++) {
+            const sy = Math.round(this.yToScreen(Math.pow(10, k))) + 0.5;
+            if (sy >= 0 && sy <= this.height) { ctx.moveTo(0, sy); ctx.lineTo(this.width, sy); }
+          }
+        } else {
+          for (let y = Math.floor(vp.yMin / yStep) * yStep; y <= vp.yMax + yStep; y += yStep) {
+            const sy = Math.round(this.yToScreen(y)) + 0.5;
+            ctx.moveTo(0, sy); ctx.lineTo(this.width, sy);
+          }
         }
         ctx.stroke();
       }
@@ -333,34 +409,65 @@
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
         if (showX) {
-          for (let x = Math.floor(vp.xMin / xStep) * xStep; x <= vp.xMax + xStep; x += xStep) {
-            if (Math.abs(x) < xStep * 1e-6) continue;
-            const sx = this.xToScreen(x);
-            if (sx < 18 || sx > this.width - 20) continue;
-            const label = formatTick(x, xStep, isPiX);
-            const tw = ctx.measureText(label).width;
-            const ly = oy > this.height - 24 ? this.height - 18 : oy < 4 ? 6 : clampedOy + 5;
-            ctx.fillStyle = pal.labelBg;
-            ctx.fillRect(sx - tw / 2 - 2, ly - 1, tw + 4, fontSize + 2);
-            ctx.fillStyle = pal.label;
-            ctx.fillText(label, sx, ly);
+          if (xIsLog) {
+            for (let k = Math.floor(logMinX); k <= Math.ceil(logMaxX); k++) {
+              const val = Math.pow(10, k);
+              const sx = this.xToScreen(val);
+              if (sx < 18 || sx > this.width - 20) continue;
+              const label = formatLogTick(val);
+              const tw = ctx.measureText(label).width;
+              const ly = yIsLog ? this.height - 20 : (oy > this.height - 24 ? this.height - 18 : oy < 4 ? 6 : clampedOy + 5);
+              ctx.fillStyle = pal.labelBg;
+              ctx.fillRect(sx - tw / 2 - 2, ly - 1, tw + 4, fontSize + 2);
+              ctx.fillStyle = pal.label;
+              ctx.fillText(label, sx, ly);
+            }
+          } else {
+            for (let x = Math.floor(vp.xMin / xStep) * xStep; x <= vp.xMax + xStep; x += xStep) {
+              if (Math.abs(x) < xStep * 1e-6) continue;
+              const sx = this.xToScreen(x);
+              if (sx < 18 || sx > this.width - 20) continue;
+              const label = formatTick(x, xStep, isPiX);
+              const tw = ctx.measureText(label).width;
+              const ly = yIsLog ? this.height - 20 : (oy > this.height - 24 ? this.height - 18 : oy < 4 ? 6 : clampedOy + 5);
+              ctx.fillStyle = pal.labelBg;
+              ctx.fillRect(sx - tw / 2 - 2, ly - 1, tw + 4, fontSize + 2);
+              ctx.fillStyle = pal.label;
+              ctx.fillText(label, sx, ly);
+            }
           }
         }
 
         ctx.textBaseline = "middle";
         if (showY) {
-          for (let y = Math.floor(vp.yMin / yStep) * yStep; y <= vp.yMax + yStep; y += yStep) {
-            if (Math.abs(y) < yStep * 1e-6) continue;
-            const sy = this.yToScreen(y);
-            if (sy < 14 || sy > this.height - 14) continue;
-            const label = formatTick(y, yStep, false);
-            const tw = ctx.measureText(label).width;
-            const rx = ox < 34 ? 6 : ox > this.width - 10 ? this.width - 8 : clampedOx - 7;
-            ctx.textAlign = ox < 34 ? "left" : "right";
-            ctx.fillStyle = pal.labelBg;
-            ctx.fillRect(ox < 34 ? rx - 2 : rx - tw - 2, sy - fontSize / 2 - 1, tw + 4, fontSize + 2);
-            ctx.fillStyle = pal.label;
-            ctx.fillText(label, rx, sy);
+          if (yIsLog) {
+            for (let k = Math.floor(logMinY); k <= Math.ceil(logMaxY); k++) {
+              const val = Math.pow(10, k);
+              const sy = this.yToScreen(val);
+              if (sy < 14 || sy > this.height - 14) continue;
+              const label = formatLogTick(val);
+              const tw = ctx.measureText(label).width;
+              const rx = xIsLog ? 8 : (ox < 34 ? 6 : ox > this.width - 10 ? this.width - 8 : clampedOx - 7);
+              ctx.textAlign = xIsLog || ox < 34 ? "left" : "right";
+              ctx.fillStyle = pal.labelBg;
+              ctx.fillRect(ctx.textAlign === "left" ? rx - 2 : rx - tw - 2, sy - fontSize / 2 - 1, tw + 4, fontSize + 2);
+              ctx.fillStyle = pal.label;
+              ctx.fillText(label, rx, sy);
+            }
+          } else {
+            for (let y = Math.floor(vp.yMin / yStep) * yStep; y <= vp.yMax + yStep; y += yStep) {
+              if (Math.abs(y) < yStep * 1e-6) continue;
+              const sy = this.yToScreen(y);
+              if (sy < 14 || sy > this.height - 14) continue;
+              const label = formatTick(y, yStep, false);
+              const tw = ctx.measureText(label).width;
+              const rx = xIsLog ? 8 : (ox < 34 ? 6 : ox > this.width - 10 ? this.width - 8 : clampedOx - 7);
+              ctx.textAlign = xIsLog || ox < 34 ? "left" : "right";
+              ctx.fillStyle = pal.labelBg;
+              ctx.fillRect(ctx.textAlign === "left" ? rx - 2 : rx - tw - 2, sy - fontSize / 2 - 1, tw + 4, fontSize + 2);
+              ctx.fillStyle = pal.label;
+              ctx.fillText(label, rx, sy);
+            }
           }
         }
 
@@ -422,7 +529,7 @@
     }
 
     _applyStrokeStyle(ctx, item, forceDashed = false) {
-      const scale = this.options.projector ? 1.45 : 1;
+      const scale = (this.options.projector ? 1.45 : 1) * (this.options.brailleMode ? 1.35 : 1);
       ctx.strokeStyle = hexToRgba(item.color, item.opacity ?? 0.92);
       ctx.lineWidth = (item.lineWidth || 2.6) * scale;
       ctx.lineCap = "round";
@@ -433,13 +540,12 @@
     _drawExplicitY(ctx, item, evalFn, parsed, evalCtx, fillOp = null) {
       const vp = this.viewport;
       const samples = Math.min(1800, Math.max(400, Math.round(this.width * 1.6)));
-      const dx = (vp.xMax - vp.xMin) / samples;
       const yRange = vp.yMax - vp.yMin;
       const jumpLimit = yRange * 1.4;
 
       const pts = new Array(samples + 1);
       for (let i = 0; i <= samples; i++) {
-        const x = vp.xMin + i * dx;
+        const x = this.screenToX((i / samples) * this.width);
         if (!this._restrictionOk(parsed, { x }, evalCtx)) { pts[i] = null; continue; }
         const y = evalFn(x);
         pts[i] = (!Number.isFinite(y) || Math.abs(y) > Math.max(1e6, yRange * 200))
@@ -1513,6 +1619,8 @@
             });
           }
         } else if (parsed.kind === "table") {
+          this._drawPointSet(ctx, item, entry.points || [], pal);
+        } else if (parsed.kind === "complex_point") {
           this._drawPointSet(ctx, item, entry.points || [], pal);
         }
       }

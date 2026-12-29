@@ -1009,7 +1009,8 @@
       }
     }
 
-    const evalCtx = { vars, funcs, angleMode };
+    const evalCtx = { vars, funcs, angleMode, complexMode: Boolean(renderer.options.complexMode) };
+    if (evalCtx.complexMode) knownVarNames.add("i");
 
     // Pass 3: Parse expressions and register function/variable definitions.
     const parsedList = [];
@@ -1072,6 +1073,13 @@
             }
           }
           info.result = M.evalNode(parsed.ast, {}, evalCtx);
+          if (evalCtx.complexMode && M.isComplex(info.result) && item.visible && !isFolderHidden(item)) {
+            renderItems.push({
+              item,
+              parsed: { kind: "complex_point" },
+              points: [{ x: info.result.re, y: info.result.im }],
+            });
+          }
         } else if (parsed.kind === "integral_area") {
           if (lockdown.active && lockdown.restrictions.calculus) {
             info.error = "Calculus disabled during Test Mode";
@@ -1231,9 +1239,10 @@
   }
 
   function formatResultValue(v) {
+    if (M.isComplex && M.isComplex(v)) return M.formatComplex(v, 5);
     if (Array.isArray(v)) {
-      if (v.length > 8) return `[${v.slice(0, 6).map((x) => M.formatNumber(x, 3)).join(", ")}, …] (${v.length})`;
-      return `[${v.map((x) => (x && x.__point ? `(${M.formatNumber(x.x, 3)}, ${M.formatNumber(x.y, 3)})` : M.formatNumber(x, 3))).join(", ")}]`;
+      if (v.length > 8) return `[${v.slice(0, 6).map((x) => (M.isComplex && M.isComplex(x) ? M.formatComplex(x, 3) : M.formatNumber(x, 3))).join(", ")}, …] (${v.length})`;
+      return `[${v.map((x) => (x && x.__point ? `(${M.formatNumber(x.x, 3)}, ${M.formatNumber(x.y, 3)})` : (M.isComplex && M.isComplex(x) ? M.formatComplex(x, 3) : M.formatNumber(x, 3)))).join(", ")}]`;
     }
     return M.formatNumber(v, 5);
   }
@@ -2945,6 +2954,14 @@
     if ($("opt-xstep")) $("opt-xstep").value = o.xStep || "";
     if ($("opt-ystep")) $("opt-ystep").value = o.yStep || "";
     if ($("opt-lock-vp")) $("opt-lock-vp").checked = Boolean(o.lockViewport);
+    if ($("opt-braille")) $("opt-braille").checked = Boolean(o.brailleMode);
+    document.body.dataset.braille = o.brailleMode ? "true" : "false";
+    if ($("opt-xscale-lin")) $("opt-xscale-lin").classList.toggle("active", o.xScale !== "log");
+    if ($("opt-xscale-log")) $("opt-xscale-log").classList.toggle("active", o.xScale === "log");
+    if ($("opt-yscale-lin")) $("opt-yscale-lin").classList.toggle("active", o.yScale !== "log");
+    if ($("opt-yscale-log")) $("opt-yscale-log").classList.toggle("active", o.yScale === "log");
+    if ($("opt-complex")) $("opt-complex").checked = Boolean(o.complexMode);
+    if ($("complex-hint")) $("complex-hint").classList.toggle("hidden", !o.complexMode);
     syncBoundsInputs();
   }
 
@@ -3035,11 +3052,34 @@
     const vp = renderer.viewport;
     const mx = renderer.screenToX(sx);
     const my = renderer.screenToY(sy);
-    const nxMin = mx - (mx - vp.xMin) * factor;
-    const nxMax = mx + (vp.xMax - mx) * factor;
-    const nyMin = my - (my - vp.yMin) * factor;
-    const nyMax = my + (vp.yMax - my) * factor;
-    if (nxMax - nxMin < 1e-8 || nxMax - nxMin > 1e10) return;
+    let nxMin, nxMax, nyMin, nyMax;
+    if (renderer.options.xScale === "log") {
+      const lMin = Math.log10(Math.max(1e-12, vp.xMin));
+      const lMax = Math.log10(Math.max(1e-11, vp.xMax));
+      const lm = Math.log10(Math.max(1e-12, mx));
+      const nlMin = lm - (lm - lMin) * factor;
+      const nlMax = lm + (lMax - lm) * factor;
+      if (nlMax - nlMin < 0.05 || nlMax - nlMin > 14) return;
+      nxMin = Math.pow(10, nlMin);
+      nxMax = Math.pow(10, nlMax);
+    } else {
+      nxMin = mx - (mx - vp.xMin) * factor;
+      nxMax = mx + (vp.xMax - mx) * factor;
+      if (nxMax - nxMin < 1e-8 || nxMax - nxMin > 1e10) return;
+    }
+    if (renderer.options.yScale === "log") {
+      const lMin = Math.log10(Math.max(1e-12, vp.yMin));
+      const lMax = Math.log10(Math.max(1e-11, vp.yMax));
+      const lm = Math.log10(Math.max(1e-12, my));
+      const nlMin = lm - (lm - lMin) * factor;
+      const nlMax = lm + (lMax - lm) * factor;
+      if (nlMax - nlMin < 0.05 || nlMax - nlMin > 14) return;
+      nyMin = Math.pow(10, nlMin);
+      nyMax = Math.pow(10, nlMax);
+    } else {
+      nyMin = my - (my - vp.yMin) * factor;
+      nyMax = my + (vp.yMax - my) * factor;
+    }
     if (nyMax - nyMin < 1e-8 || nyMax - nyMin > 1e10) return;
     if (smooth) {
       animateViewportTo({ xMin: nxMin, xMax: nxMax, yMin: nyMin, yMax: nyMax });
@@ -3292,14 +3332,30 @@
 
       const dx = sx - panState.startX;
       const dy = sy - panState.startY;
-      const xSpan = panState.vp.xMax - panState.vp.xMin;
-      const ySpan = panState.vp.yMax - panState.vp.yMin;
-      const xShift = (dx / Math.max(1, renderer.width)) * xSpan;
-      const yShift = (dy / Math.max(1, renderer.height)) * ySpan;
-      renderer.viewport.xMin = panState.vp.xMin - xShift;
-      renderer.viewport.xMax = panState.vp.xMax - xShift;
-      renderer.viewport.yMin = panState.vp.yMin + yShift;
-      renderer.viewport.yMax = panState.vp.yMax + yShift;
+      if (renderer.options.xScale === "log") {
+        const lMin = Math.log10(Math.max(1e-12, panState.vp.xMin));
+        const lMax = Math.log10(Math.max(1e-11, panState.vp.xMax));
+        const lShift = (dx / Math.max(1, renderer.width)) * (lMax - lMin);
+        renderer.viewport.xMin = Math.pow(10, lMin - lShift);
+        renderer.viewport.xMax = Math.pow(10, lMax - lShift);
+      } else {
+        const xSpan = panState.vp.xMax - panState.vp.xMin;
+        const xShift = (dx / Math.max(1, renderer.width)) * xSpan;
+        renderer.viewport.xMin = panState.vp.xMin - xShift;
+        renderer.viewport.xMax = panState.vp.xMax - xShift;
+      }
+      if (renderer.options.yScale === "log") {
+        const lMin = Math.log10(Math.max(1e-12, panState.vp.yMin));
+        const lMax = Math.log10(Math.max(1e-11, panState.vp.yMax));
+        const lShift = (dy / Math.max(1, renderer.height)) * (lMax - lMin);
+        renderer.viewport.yMin = Math.pow(10, lMin + lShift);
+        renderer.viewport.yMax = Math.pow(10, lMax + lShift);
+      } else {
+        const ySpan = panState.vp.yMax - panState.vp.yMin;
+        const yShift = (dy / Math.max(1, renderer.height)) * ySpan;
+        renderer.viewport.yMin = panState.vp.yMin + yShift;
+        renderer.viewport.yMax = panState.vp.yMax + yShift;
+      }
       markInteracting();
       syncBoundsInputs();
       requestDraw();
@@ -3373,7 +3429,7 @@
         }
         if (changed) requestDraw();
       }
-      if (!stale && Math.hypot(inertiaVel.vx, inertiaVel.vy) > 1.2) {
+      if (!stale && renderer.options.xScale !== "log" && renderer.options.yScale !== "log" && Math.hypot(inertiaVel.vx, inertiaVel.vy) > 1.2) {
         startInertia();
       } else {
         saveToStorage();
@@ -3752,6 +3808,7 @@
     "opt-arrows": "showArrows",
     "opt-pi": "piStep",
     "opt-lock-vp": "lockViewport",
+    "opt-braille": "brailleMode",
   };
   for (const [id, key] of Object.entries(optMap)) {
     const el = $(id);
@@ -3821,6 +3878,46 @@
       $("btn-more-options").setAttribute("aria-expanded", String(open));
       const caret = $("btn-more-options").querySelector(".ds-caret");
       if (caret) caret.textContent = open ? "▾" : "▸";
+    };
+  }
+  const setAxisScale = (axis, scale) => {
+    const key = axis === "x" ? "xScale" : "yScale";
+    renderer.options[key] = scale;
+    if (scale === "log") {
+      if (axis === "x" && (!(renderer.viewport.xMin > 0) || !(renderer.viewport.xMax > renderer.viewport.xMin))) {
+        renderer.viewport.xMin = 0.1;
+        renderer.viewport.xMax = 100;
+      }
+      if (axis === "y" && (!(renderer.viewport.yMin > 0) || !(renderer.viewport.yMax > renderer.viewport.yMin))) {
+        renderer.viewport.yMin = 0.1;
+        renderer.viewport.yMax = 100;
+      }
+    } else {
+      if (axis === "x" && renderer.viewport.xMin > 0 && renderer.viewport.xMax >= 90) {
+        renderer.viewport.xMin = -10;
+        renderer.viewport.xMax = 10;
+      }
+      if (axis === "y" && renderer.viewport.yMin > 0 && renderer.viewport.yMax >= 90) {
+        renderer.viewport.yMin = -7;
+        renderer.viewport.yMax = 7;
+      }
+    }
+    syncSettingsUI();
+    requestDraw();
+    saveToStorage();
+  };
+  if ($("opt-xscale-lin")) $("opt-xscale-lin").onclick = () => setAxisScale("x", "linear");
+  if ($("opt-xscale-log")) $("opt-xscale-log").onclick = () => setAxisScale("x", "log");
+  if ($("opt-yscale-lin")) $("opt-yscale-lin").onclick = () => setAxisScale("y", "linear");
+  if ($("opt-yscale-log")) $("opt-yscale-log").onclick = () => setAxisScale("y", "log");
+  if ($("opt-complex")) {
+    $("opt-complex").onchange = () => {
+      renderer.options.complexMode = $("opt-complex").checked;
+      syncSettingsUI();
+      recomputeAll();
+      updateAllMeta();
+      requestDraw();
+      saveToStorage();
     };
   }
 

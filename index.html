@@ -109,7 +109,7 @@
         <div id="settings-popover" class="popover settings-popover ds-settings hidden">
           <div class="ds-set-arrow" aria-hidden="true"></div>
 
-          <!-- Top A / A Projector Mode toggle + Reverse contrast -->
+          <!-- Top A / A Projector Mode toggle + Reverse contrast + Braille Mode -->
           <div class="ds-set-section">
             <div class="ds-seg-group" role="group" aria-label="Display size">
               <button type="button" id="opt-size-normal" class="ds-seg-btn active" title="Standard Display">
@@ -120,6 +120,7 @@
               </button>
             </div>
             <label class="ds-check-row"><input type="checkbox" id="opt-reverse-contrast" /><span>Reverse contrast</span></label>
+            <label class="ds-check-row"><input type="checkbox" id="opt-braille" /><span>Braille Mode</span></label>
           </div>
 
           <!-- Grid section -->
@@ -191,7 +192,39 @@
               <span class="ds-caret">▸</span> More Options
             </button>
             <div id="more-options-body" class="ds-more-body hidden">
-              <label class="ds-check-row"><input type="checkbox" id="opt-lock-vp" /><span>Lock Viewport</span></label>
+              <div class="ds-scale-row">
+                <span class="ds-scale-lbl">X-Axis:</span>
+                <div class="ds-mini-seg" role="group" aria-label="X-Axis scale">
+                  <button type="button" id="opt-xscale-lin" class="ds-mini-btn active">Linear</button>
+                  <button type="button" id="opt-xscale-log" class="ds-mini-btn">Logarithmic</button>
+                </div>
+              </div>
+              <div class="ds-scale-row">
+                <span class="ds-scale-lbl">Y-Axis:</span>
+                <div class="ds-mini-seg" role="group" aria-label="Y-Axis scale">
+                  <button type="button" id="opt-yscale-lin" class="ds-mini-btn active">Linear</button>
+                  <button type="button" id="opt-yscale-log" class="ds-mini-btn">Logarithmic</button>
+                </div>
+              </div>
+              <label class="ds-check-row ds-lock-row">
+                <input type="checkbox" id="opt-lock-vp" />
+                <span>Lock Viewport</span>
+                <span class="ds-help-dot" title="Prevents panning and zooming the graph">?</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Complex Mode toggle row -->
+          <div class="ds-set-section ds-complex-sec">
+            <div class="ds-complex-row">
+              <span class="ds-complex-lbl">Complex Mode</span>
+              <label class="ds-switch" aria-label="Toggle Complex Mode">
+                <input type="checkbox" id="opt-complex" />
+                <span class="ds-slider"></span>
+              </label>
+            </div>
+            <div id="complex-hint" class="ds-complex-hint hidden">
+              Hint: try writing <i>i</i>² or √−4. Note: complex values will be plotted as (real, imag)
             </div>
           </div>
 

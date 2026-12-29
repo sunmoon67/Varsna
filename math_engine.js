@@ -1769,8 +1769,65 @@
     }
   }
 
-  // ── AST Evaluator (supports scalars, lists, points, closures) ──────────────
-  function broadcastBinary(op, a, b) {
+  // ── Complex Number Support (active when Complex Mode is enabled) ────────────
+  function isComplex(v) {
+    return Boolean(v && typeof v === "object" && v.__complex === true);
+  }
+  function makeComplex(re, im) {
+    const r = Math.abs(re) < 1e-12 ? 0 : re;
+    const i = Math.abs(im) < 1e-12 ? 0 : im;
+    if (i === 0) return r;
+    return { __complex: true, re: r, im: i };
+  }
+  function toComplex(v) {
+    return isComplex(v) ? v : { __complex: true, re: Number(v), im: 0 };
+  }
+  function cMul(a, b) {
+    return makeComplex(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re);
+  }
+  function cDiv(a, b) {
+    const den = b.re * b.re + b.im * b.im;
+    if (den === 0) return NaN;
+    return makeComplex((a.re * b.re + a.im * b.im) / den, (a.im * b.re - a.re * b.im) / den);
+  }
+  function cExp(z) {
+    const er = Math.exp(z.re);
+    return makeComplex(er * Math.cos(z.im), er * Math.sin(z.im));
+  }
+  function cLn(z) {
+    const mag = Math.hypot(z.re, z.im);
+    if (mag === 0) return NaN;
+    return makeComplex(Math.log(mag), Math.atan2(z.im, z.re));
+  }
+  function cSqrt(z) {
+    const mag = Math.hypot(z.re, z.im);
+    const re = Math.sqrt((mag + z.re) / 2);
+    const im = (z.im < 0 ? -1 : 1) * Math.sqrt(Math.max(0, (mag - z.re) / 2));
+    return makeComplex(re, im);
+  }
+  function cPow(a, b) {
+    if (a.re === 0 && a.im === 0) {
+      if (b.re === 0 && b.im === 0) return 1;
+      if (b.re > 0 && b.im === 0) return 0;
+      return NaN;
+    }
+    const lnA = toComplex(cLn(a));
+    const prod = toComplex(cMul(b, lnA));
+    return cExp(prod);
+  }
+  function formatComplex(v, maxDigits = 5) {
+    if (!isComplex(v)) return formatNumber(v, maxDigits);
+    const r = Math.abs(v.re) < 1e-10 ? 0 : v.re;
+    const im = Math.abs(v.im) < 1e-10 ? 0 : v.im;
+    if (im === 0) return formatNumber(r, maxDigits);
+    const imAbs = Math.abs(im);
+    const imStr = Math.abs(imAbs - 1) < 1e-10 ? "i" : `${formatNumber(imAbs, maxDigits)}i`;
+    if (r === 0) return im < 0 ? `-${imStr}` : imStr;
+    return `${formatNumber(r, maxDigits)} ${im < 0 ? "−" : "+"} ${imStr}`;
+  }
+
+  // ── AST Evaluator (supports scalars, lists, points, complex, closures) ────
+  function broadcastBinary(op, a, b, complexMode = false) {
     const fn = (x, y) => {
       switch (op) {
         case "+": return x + y;
@@ -1782,6 +1839,20 @@
         default: return NaN;
       }
     };
+    if (complexMode && (isComplex(a) || isComplex(b) || (op === "^" && typeof a === "number" && a < 0 && typeof b === "number" && !Number.isInteger(b)))) {
+      if (!Array.isArray(a) && !Array.isArray(b) && !isMatrix(a) && !isMatrix(b)) {
+        const ca = toComplex(a);
+        const cb = toComplex(b);
+        switch (op) {
+          case "+": return makeComplex(ca.re + cb.re, ca.im + cb.im);
+          case "-": return makeComplex(ca.re - cb.re, ca.im - cb.im);
+          case "*": return cMul(ca, cb);
+          case "/": return cDiv(ca, cb);
+          case "^": return cPow(ca, cb);
+          default: return NaN;
+        }
+      }
+    }
     if (typeof a === "number" && typeof b === "number") return fn(a, b);
     // Matrix arithmetic
     if (isMatrix(a) && isMatrix(b)) {
@@ -1828,13 +1899,15 @@
         const name = node.name;
         if (Object.prototype.hasOwnProperty.call(env, name)) return env[name];
         if (ctx.vars && Object.prototype.hasOwnProperty.call(ctx.vars, name)) return ctx.vars[name];
+        if (ctx.complexMode && name === "i") return { __complex: true, re: 0, im: 1 };
         if (Object.prototype.hasOwnProperty.call(CONSTANTS, name)) return CONSTANTS[name];
         return NaN;
       }
 
       case "neg": {
         const v = evalNode(node.arg, env, ctx, depth + 1);
-        return Array.isArray(v) ? v.map((x) => -x) : -v;
+        if (isComplex(v)) return makeComplex(-v.re, -v.im);
+        return Array.isArray(v) ? v.map((x) => (isComplex(x) ? makeComplex(-x.re, -x.im) : -x)) : -v;
       }
 
       case "fact": {
@@ -1845,7 +1918,7 @@
       case "bin": {
         const l = evalNode(node.left, env, ctx, depth + 1);
         const r = evalNode(node.right, env, ctx, depth + 1);
-        return broadcastBinary(node.op, l, r);
+        return broadcastBinary(node.op, l, r, Boolean(ctx.complexMode));
       }
 
       case "cmp": {
@@ -2025,8 +2098,17 @@
           return callListFunc(name, evalArgs);
         }
 
-        // Built-in scalar functions (with automatic list broadcasting!).
+        // Built-in scalar functions (with automatic list broadcasting + complex mode support!).
         if (BUILTIN_FUNCS.has(name)) {
+          if (ctx.complexMode && evalArgs.length === 1 && !Array.isArray(evalArgs[0])) {
+            const z0 = evalArgs[0];
+            if (name === "sqrt" && (isComplex(z0) || (typeof z0 === "number" && z0 < 0))) return cSqrt(toComplex(z0));
+            if (isComplex(z0)) {
+              if (name === "exp") return cExp(z0);
+              if (name === "ln") return cLn(z0);
+              if (name === "abs") return Math.hypot(z0.re, z0.im);
+            }
+          }
           if (evalArgs.some(Array.isArray)) {
             const len = Math.min(...evalArgs.filter(Array.isArray).map((a) => a.length));
             const out = new Array(len);
@@ -2559,6 +2641,8 @@
     chi2Cdf,
     invT,
     isMatrix,
+    isComplex,
+    formatComplex,
     formatNumber,
   };
 })(typeof window !== "undefined" ? window : globalThis);
