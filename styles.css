@@ -1223,23 +1223,41 @@ body[data-theme="dark"] .data-table thead th {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid transparent;
   border-radius: 50%;
   margin-right: 6px;
   vertical-align: middle;
   position: relative;
   top: -1px;
+  cursor: pointer;
+  transition: transform 0.12s, background 0.12s;
+}
+
+.th-dot-badge:hover {
+  transform: scale(1.08);
 }
 
 .th-dot-badge::before {
   content: "";
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
-  background: radial-gradient(circle at 3px 3px, #fff 1.6px, transparent 1.8px),
-              radial-gradient(circle at 7px 6px, #fff 1.6px, transparent 1.8px),
-              radial-gradient(circle at 4px 8px, #fff 1.5px, transparent 1.7px);
+  background: radial-gradient(circle at 3px 3px, #fff 1.7px, transparent 1.9px),
+              radial-gradient(circle at 8px 6px, #fff 1.7px, transparent 1.9px),
+              radial-gradient(circle at 4px 9px, #fff 1.6px, transparent 1.8px);
+}
+
+.th-dot-badge.hidden-curve {
+  background: transparent !important;
+}
+
+.th-dot-badge.hidden-curve::before {
+  background: radial-gradient(circle at 3px 3px, var(--text-muted) 1.5px, transparent 1.7px),
+              radial-gradient(circle at 8px 6px, var(--text-muted) 1.5px, transparent 1.7px),
+              radial-gradient(circle at 4px 9px, var(--text-muted) 1.4px, transparent 1.6px);
 }
 
 .data-table tbody tr td {
@@ -1294,8 +1312,83 @@ body[data-theme="dark"] .data-table thead th {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-top: 8px;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.table-subtle-btn {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-muted);
+  font-weight: 500;
+  padding: 2px 6px;
+}
+
+.table-subtle-btn:hover {
+  background: var(--surface-alt);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.expr-gutter.table-gutter {
+  justify-content: space-between;
+  padding: 20px 0 8px;
+  gap: 8px;
+}
+
+.gutter-reg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s, color 0.12s;
+}
+
+.gutter-reg-btn:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+.gutter-reg-btn.active {
+  background: rgba(47, 114, 220, 0.14);
+  color: #2f72dc;
+}
+
+.expr-row.focused .gutter-reg-btn {
+  color: rgba(255, 255, 255, 0.96);
+}
+
+.expr-row.focused .gutter-reg-btn:hover,
+.expr-row.focused .gutter-reg-btn.active {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.expr-row.focused .zoom-fit-btn {
+  color: rgba(255, 255, 255, 0.96);
+}
+
+.expr-row.focused .zoom-fit-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.desmos-reg-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.desmos-reg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .table-actions .reg-select {
@@ -2137,12 +2230,13 @@ body[data-theme="dark"] .data-table thead th {
   color: var(--text-muted);
   cursor: pointer;
   font-size: 14px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: background 0.12s, color 0.12s;
 }
 
 .zoom-fit-btn:hover {
