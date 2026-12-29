@@ -341,7 +341,7 @@
       }
 
       if (this.options.xLabel || this.options.yLabel) {
-        ctx.font = `italic 600 ${this.options.projector ? 16.5 : 14.5}px Georgia, "Times New Roman", serif`;
+        ctx.font = `italic 500 ${this.options.projector ? 16.5 : 14.5}px "Times New Roman", Times, serif`;
         ctx.fillStyle = pal.label;
         if (this.options.xLabel && oy >= 6 && oy <= this.height - 20) {
           ctx.textAlign = "right"; ctx.textBaseline = "bottom";

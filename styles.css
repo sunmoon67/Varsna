@@ -45,7 +45,7 @@ html, body {
   padding: 0;
   height: 100%;
   overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   background: var(--bg);
   color: var(--text);
   font-size: 14px;
@@ -424,7 +424,7 @@ html, body {
 }
 
 .int-glyph {
-  font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
+  font-family: "Times New Roman", Times, "STIX Two Math", serif;
   font-size: 36px;
   font-weight: 300;
   line-height: 0.95;
@@ -451,7 +451,7 @@ html, body {
   border-radius: 3px;
   background: transparent;
   color: var(--text);
-  font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
+  font-family: "Times New Roman", Times, "STIX Two Math", serif;
   font-size: 13px;
   text-align: left;
   outline: none;
@@ -483,7 +483,7 @@ html, body {
   border-radius: 4px;
   background: transparent;
   color: var(--text);
-  font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
+  font-family: "Times New Roman", Times, "STIX Two Math", serif;
   font-size: 18px;
   outline: none;
   transition: border-color 0.12s, background 0.12s;
@@ -500,7 +500,7 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 0;
-  font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
+  font-family: "Times New Roman", Times, "STIX Two Math", serif;
   font-style: italic;
   font-size: 18px;
   color: var(--text);
@@ -514,7 +514,7 @@ html, body {
   border-radius: 3px;
   background: transparent;
   color: var(--text);
-  font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
+  font-family: "Times New Roman", Times, "STIX Two Math", serif;
   font-style: italic;
   font-size: 18px;
   text-align: left;
@@ -527,7 +527,7 @@ html, body {
   border: none;
   background: transparent;
   color: var(--text);
-  font-family: "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif;
+  font-family: "Times New Roman", Times, "STIX Two Math", serif;
   font-size: 17.5px;
   padding: 4px 2px;
   outline: none;
@@ -549,7 +549,7 @@ html, body {
 }
 
 .expr-pretty {
-  font-family: "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif;
+  font-family: "Times New Roman", Times, "STIX Two Math", serif;
   font-size: 13.5px;
   color: var(--accent);
   padding: 0 2px;
@@ -636,7 +636,7 @@ html, body {
 }
 
 .ac-key {
-  font-family: "Cambria Math", Georgia, serif;
+  font-family: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   font-weight: 700;
   font-size: 14px;
 }
@@ -652,14 +652,14 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   padding: 3px 9px;
   border-radius: 5px;
   border: 1px solid var(--border-strong);
   background: var(--surface-alt);
   color: var(--text);
-  font-family: "Cambria Math", Georgia, serif;
+  font-family: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
 }
 
 /* Inline same-line Desmos answer pill (= [0]) */
@@ -671,8 +671,8 @@ html, body {
   gap: 5px;
   align-self: flex-end;
   padding-left: 8px;
-  font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
-  font-size: 16.5px;
+  font-family: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  font-size: 15.5px;
   color: var(--text-muted);
   user-select: text;
 }
@@ -729,7 +729,7 @@ html, body {
   background: var(--surface);
   color: var(--text-muted);
   cursor: pointer;
-  font-family: "Cambria Math", Georgia, serif;
+  font-family: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   font-style: italic;
   transition: background 0.12s, color 0.12s, border-color 0.12s;
 }
@@ -761,7 +761,8 @@ html, body {
   padding: 4px 2px;
   outline: none;
   cursor: text;
-  font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, serif;
+  font-family: "Times New Roman", Times, "STIX Two Math", serif;
+  font-weight: 400;
   font-size: 21px;
   line-height: 1.22;
   color: var(--text);
@@ -769,9 +770,10 @@ html, body {
 
 .mq-placeholder {
   color: var(--text-muted);
-  opacity: 0.55;
-  font-style: italic;
-  font-size: 14.5px;
+  opacity: 0.6;
+  font-family: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  font-style: normal;
+  font-size: 14px;
   pointer-events: none;
 }
 
@@ -1930,7 +1932,7 @@ body[data-theme="dark"] .mq-selected {
 }
 
 .desmos-reg-eq {
-  font-family: "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif;
+  font-family: "Times New Roman", Times, "STIX Two Math", serif;
   font-size: 16.5px;
   color: var(--text);
 }
@@ -1943,8 +1945,8 @@ body[data-theme="dark"] .mq-selected {
 }
 
 .desmos-reg-stats {
-  font-family: "Cambria Math", Georgia, serif;
-  font-size: 14.5px;
+  font-family: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  font-size: 14px;
   line-height: 1.5;
   color: var(--text);
 }
@@ -2067,8 +2069,8 @@ body[data-theme="dark"] .mq-selected {
   border-radius: 5px;
   background: var(--surface);
   color: var(--text);
-  font-family: "Cambria Math", Georgia, "Times New Roman", serif;
-  font-size: 17px;
+  font-family: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  font-size: 16.5px;
   font-weight: 500;
   cursor: pointer;
 }
@@ -2107,7 +2109,7 @@ body[data-theme="dark"] .mq-selected {
 }
 
 .dkp-abc-row .kp-key {
-  font-family: "Cambria Math", Georgia, serif;
+  font-family: "Times New Roman", Times, serif;
   font-style: italic;
 }
 
