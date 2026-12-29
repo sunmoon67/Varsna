@@ -68,11 +68,12 @@
   }
 
   function hexToRgba(hex, alpha) {
-    const c = (hex || "#2d70b3").replace("#", "");
-    const r = parseInt(c.slice(0, 2), 16) || 45;
-    const g = parseInt(c.slice(2, 4), 16) || 112;
-    const b = parseInt(c.slice(4, 6), 16) || 179;
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    let c = (hex || "#2d70b3").trim().replace("#", "");
+    if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+    const r = parseInt(c.slice(0, 2), 16);
+    const g = parseInt(c.slice(2, 4), 16);
+    const b = parseInt(c.slice(4, 6), 16);
+    return `rgba(${Number.isNaN(r) ? 45 : r}, ${Number.isNaN(g) ? 112 : g}, ${Number.isNaN(b) ? 179 : b}, ${alpha})`;
   }
 
   function bisectRoot(f, a, b, iters = 28) {
