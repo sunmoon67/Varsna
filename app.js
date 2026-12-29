@@ -803,7 +803,15 @@
       return { id, type: "folder", title: spec.title || "Folder", collapsed: Boolean(spec.collapsed), visible: spec.visible !== false };
     }
     if (type === "table") {
-      const idx = tableCounter++;
+      // Pick the lowest unused table index (x1/y1 first!) so tables don't jump to x2/y2.
+      const usedIdx = new Set(
+        items.filter((it) => it.type === "table").map((it) => {
+          const m = /(\d+)$/.exec(it.xCol || "");
+          return m ? Number(m[1]) : 0;
+        })
+      );
+      let idx = 1;
+      while (usedIdx.has(idx)) idx++;
       return {
         id,
         type: "table",
@@ -1591,57 +1599,82 @@
         line.append(ta, del);
         body.appendChild(line);
       } else if (item.type === "table") {
-        const header = document.createElement("div");
-        header.className = "expr-input-line";
-        const title = document.createElement("span");
-        title.className = "expr-tag";
-        title.textContent = `Table (${item.xCol}, ${item.yCol})`;
-        title.style.flex = "1";
+        const formatColHeader = (name) => {
+          const m = /^([a-zA-Z]+)(\d+)$/.exec(String(name || ""));
+          return m ? `${m[1]}<sub>${m[2]}</sub>` : String(name || "");
+        };
+        const tWrap = document.createElement("div");
+        tWrap.className = "desmos-table-wrap";
         const del = document.createElement("button");
-        del.className = "delete-btn";
+        del.className = "delete-btn desmos-table-del";
+        del.style.opacity = "0.6";
         del.textContent = "✕";
+        del.title = "Delete table";
         del.onclick = () => deleteItem(item.id);
-        header.append(title, del);
-        body.appendChild(header);
+        tWrap.appendChild(del);
 
         const tbl = document.createElement("table");
         tbl.className = "data-table";
-        tbl.innerHTML = `<thead><tr><th>${item.xCol}</th><th>${item.yCol}</th><th></th></tr></thead>`;
+        tbl.innerHTML =
+          `<thead><tr>` +
+          `<th>${formatColHeader(item.xCol)}</th>` +
+          `<th><span class="th-dot-badge" style="background:${item.color};"></span>${formatColHeader(item.yCol)}</th>` +
+          `<th></th>` +
+          `</tr></thead>`;
         const tbody = document.createElement("tbody");
+
+        const maybeAppendRow = (rIdx) => {
+          if (rIdx === item.rows.length - 1 && (item.rows[rIdx].x.trim() || item.rows[rIdx].y.trim())) {
+            item.rows.push({ x: "", y: "" });
+            const active = document.activeElement;
+            const keepPart = active ? active.dataset.cell : null;
+            renderExpressionList();
+            if (keepPart) {
+              const target = document.querySelector(`[data-cell="${keepPart}"]`);
+              if (target) { target.focus(); target.setSelectionRange(target.value.length, target.value.length); }
+            }
+          }
+        };
+
         item.rows.forEach((r, rIdx) => {
           const tr = document.createElement("tr");
           const tdX = document.createElement("td");
           const inX = document.createElement("input");
           inX.type = "text";
           inX.value = r.x;
-          inX.oninput = () => { r.x = inX.value; recomputeAll(); requestDraw(); saveToStorage(); updateAllMeta(); };
+          inX.dataset.cell = `${item.id}_x_${rIdx}`;
+          inX.oninput = () => { r.x = inX.value; recomputeAll(); requestDraw(); saveToStorage(); maybeAppendRow(rIdx); };
           tdX.appendChild(inX);
 
           const tdY = document.createElement("td");
           const inY = document.createElement("input");
           inY.type = "text";
           inY.value = r.y;
-          inY.oninput = () => { r.y = inY.value; recomputeAll(); requestDraw(); saveToStorage(); updateAllMeta(); };
+          inY.dataset.cell = `${item.id}_y_${rIdx}`;
+          inY.oninput = () => { r.y = inY.value; recomputeAll(); requestDraw(); saveToStorage(); maybeAppendRow(rIdx); };
           tdY.appendChild(inY);
 
           const tdD = document.createElement("td");
-          const rm = document.createElement("button");
-          rm.className = "mini-btn";
-          rm.style.cssText = "border:none;background:transparent;padding:0 4px;";
-          rm.textContent = "×";
-          rm.onclick = () => {
-            item.rows.splice(rIdx, 1);
-            recomputeAll();
-            renderExpressionList();
-            requestDraw();
-            saveToStorage();
-          };
-          tdD.appendChild(rm);
+          if (item.rows.length > 1) {
+            const rm = document.createElement("button");
+            rm.className = "tbl-rm-btn";
+            rm.textContent = "×";
+            rm.title = "Remove row";
+            rm.onclick = () => {
+              item.rows.splice(rIdx, 1);
+              recomputeAll();
+              renderExpressionList();
+              requestDraw();
+              saveToStorage();
+            };
+            tdD.appendChild(rm);
+          }
           tr.append(tdX, tdY, tdD);
           tbody.appendChild(tr);
         });
         tbl.appendChild(tbody);
-        body.appendChild(tbl);
+        tWrap.appendChild(tbl);
+        body.appendChild(tWrap);
 
         const actions = document.createElement("div");
         actions.className = "table-actions";
@@ -1706,7 +1739,7 @@
           requestDraw();
           saveToStorage();
         };
-        actions.append(addRowBtn, regSel, statsBtn, connBtn);
+        actions.append(regSel, statsBtn, connBtn);
         body.appendChild(actions);
 
         // Render embedded Desmos-style regression card right inside this table row!
