@@ -2330,7 +2330,11 @@
           range.oninput = () => {
             const name = info.parsed.name;
             item.expr = `${name} = ${M.formatNumber(parseFloat(range.value), 4)}`;
-            input.value = item.expr;
+            const ed = editorsById.get(item.id);
+            if (ed) {
+              ed.setFromExpr(item.expr);
+              item.mathTree = ed.toJSON();
+            }
             recomputeAll();
             updateAllMeta();
             requestDraw();
@@ -2441,8 +2445,11 @@
         }
         if (item.slider.step >= 1) next = Math.round(next);
         item.expr = `${info.parsed.name} = ${M.formatNumber(next, 3)}`;
-        const inputEl = document.querySelector(`[data-input="${item.id}"]`);
-        if (inputEl) inputEl.value = item.expr;
+        const ed = editorsById.get(item.id);
+        if (ed) {
+          ed.setFromExpr(item.expr);
+          item.mathTree = ed.toJSON();
+        }
         const rangeEl = document.querySelector(`[data-slider="${item.id}"]`);
         if (rangeEl) rangeEl.value = next;
       }
@@ -3280,8 +3287,11 @@
           });
           if (sItem) {
             sItem.expr = `${name} = ${val}`;
-            const inp = document.querySelector(`[data-input="${sItem.id}"]`);
-            if (inp) inp.value = sItem.expr;
+            const ed = editorsById.get(sItem.id);
+            if (ed) {
+              ed.setFromExpr(sItem.expr);
+              sItem.mathTree = ed.toJSON();
+            }
             const rng = document.querySelector(`[data-slider="${sItem.id}"]`);
             if (rng) rng.value = val;
           }

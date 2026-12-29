@@ -1143,19 +1143,14 @@
       if (prev && endsValue(prev) && startsValue(curr)) {
         const isFuncCall = prev.type === "IDENT" && curr.type === "LPAREN";
         const prevIsPrimeBeforeCall = prev.type === "PRIME" && curr.type === "LPAREN";
-        // Don't insert '*' between function name and '(' (we handle non-funcs at parse time).
-        const isKnownFunc = prev.type === "IDENT" && (
+        // Only suppress implicit '*' when prev is a function name immediately followed by '('.
+        // Defined variables (like `a` in `y = ax` or `y = mx + b`) MUST still multiply with `x`!
+        const isKnownFunc = isFuncCall && (
           BUILTIN_FUNCS.has(prev.value) ||
           (knownSymbols && knownSymbols.has(prev.value))
         );
-        if (!isKnownFunc && !prevIsPrimeBeforeCall) {
-          // If IDENT(args), parser checks if it's a user function call; otherwise multiply.
-          if (!isFuncCall) {
-            out.push({ type: "OP", value: "*", implicit: true });
-          } else {
-            // Keep IDENT LPAREN adjacent only when caller might be a function (e.g. f(x)).
-            // If it's actually x(x+1), the parser handles it cleanly!
-          }
+        if (!isKnownFunc && !prevIsPrimeBeforeCall && !isFuncCall) {
+          out.push({ type: "OP", value: "*", implicit: true });
         }
       }
       out.push(curr);
