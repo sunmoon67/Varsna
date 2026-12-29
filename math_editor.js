@@ -1133,6 +1133,18 @@
         return;
       }
       this.el.appendChild(this.renderArray(this.root, "items", [{ node: this.root, key: "items" }], "mq-root"));
+      if (this.focused && this.el.scrollWidth > this.el.clientWidth) {
+        const caret = this.el.querySelector(".mq-caret");
+        if (caret && caret.getBoundingClientRect && this.el.getBoundingClientRect) {
+          const box = this.el.getBoundingClientRect();
+          const cRect = caret.getBoundingClientRect();
+          if (cRect.right > box.right - 6) {
+            this.el.scrollLeft += cRect.right - box.right + 12;
+          } else if (cRect.left < box.left + 4) {
+            this.el.scrollLeft -= box.left - cRect.left + 12;
+          }
+        }
+      }
     }
   }
 
