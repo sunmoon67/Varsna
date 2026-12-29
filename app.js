@@ -177,6 +177,7 @@
   const $ = (id) => document.getElementById(id);
   const canvas = $("graph-canvas");
   const renderer = new GraphRenderer(canvas);
+  renderer.onImageLoad = () => requestDraw();
   const exprListEl = $("expression-list");
   const sidebarEl = $("sidebar");
   const graphPaneEl = $("graph-pane");
@@ -534,6 +535,7 @@
       if (it.type === "expr") return Boolean((it.expr && it.expr.trim()) || (it.mathTree && it.mathTree.length > 0));
       if (it.type === "note") return Boolean(it.text && it.text.trim());
       if (it.type === "table") return Boolean(it.rows && it.rows.some((r) => String(r.x).trim() || String(r.y).trim()));
+      if (it.type === "image") return Boolean(it.src);
       if (it.type === "folder") return true;
       return false;
     });
@@ -802,6 +804,22 @@
     if (type === "folder") {
       return { id, type: "folder", title: spec.title || "Folder", collapsed: Boolean(spec.collapsed), visible: spec.visible !== false };
     }
+    if (type === "image") {
+      return {
+        id,
+        type: "image",
+        name: spec.name || "Image",
+        src: spec.src || "",
+        cx: Number.isFinite(Number(spec.cx)) ? Number(spec.cx) : 0,
+        cy: Number.isFinite(Number(spec.cy)) ? Number(spec.cy) : 0,
+        width: Number.isFinite(Number(spec.width)) && Number(spec.width) > 0 ? Number(spec.width) : 10,
+        height: Number.isFinite(Number(spec.height)) && Number(spec.height) > 0 ? Number(spec.height) : 10,
+        opacity: Number.isFinite(Number(spec.opacity)) ? Math.max(0, Math.min(1, Number(spec.opacity))) : 1,
+        angle: Number.isFinite(Number(spec.angle)) ? Number(spec.angle) : 0,
+        visible: spec.visible !== false,
+        folderId: spec.folderId || null,
+      };
+    }
     if (type === "table") {
       // Pick the lowest unused table index (x1/y1 first!) so tables don't jump to x2/y2.
       const usedIdx = new Set(
@@ -924,6 +942,13 @@
 
     // Pass 1: Gather table columns as numeric arrays so expressions/regressions can reference them.
     for (const item of items) {
+      if (item.type === "image") {
+        byId[item.id] = { kind: "image" };
+        if (item.visible && !isFolderHidden(item) && item.src) {
+          renderItems.push({ item, parsed: { kind: "image" } });
+        }
+        continue;
+      }
       if (item.type !== "table") continue;
       const xs = [];
       const ys = [];
@@ -1604,6 +1629,26 @@
         stBtn.textContent = "•••";
         stBtn.onclick = () => openStylePopover(item, dot);
         gutter.appendChild(stBtn);
+      } else if (item.type === "image") {
+        const thumb = document.createElement("button");
+        thumb.type = "button";
+        thumb.className = "img-gutter-thumb" + (item.visible ? "" : " hidden-img");
+        thumb.title = "Click: hide/show image";
+        if (item.src) {
+          const im = document.createElement("img");
+          im.src = item.src;
+          im.alt = item.name || "Image";
+          thumb.appendChild(im);
+        }
+        thumb.onclick = (e) => {
+          e.stopPropagation();
+          item.visible = !item.visible;
+          thumb.classList.toggle("hidden-img", !item.visible);
+          recomputeAll();
+          requestDraw();
+          saveToStorage();
+        };
+        gutter.appendChild(thumb);
       } else if (item.type === "note") {
         const icon = document.createElement("span");
         icon.textContent = "“ ”";
@@ -1916,6 +1961,59 @@
             body.appendChild(card);
           }
         }
+      } else if (item.type === "image") {
+        const hdr = document.createElement("div");
+        hdr.className = "expr-input-line img-card-header";
+        const nameInp = document.createElement("input");
+        nameInp.type = "text";
+        nameInp.className = "img-name-input";
+        nameInp.value = item.name || "Image";
+        nameInp.placeholder = "Image name";
+        nameInp.oninput = () => { item.name = nameInp.value; saveToStorage(); };
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "delete-btn";
+        del.style.opacity = "0.7";
+        del.textContent = "✕";
+        del.title = "Remove image";
+        del.onclick = () => deleteItem(item.id);
+        hdr.append(nameInp, del);
+        body.appendChild(hdr);
+
+        const grid = document.createElement("div");
+        grid.className = "img-props-grid";
+        const mkField = (label, key, opts = {}) => {
+          const wrap = document.createElement("label");
+          wrap.className = "img-prop-field";
+          const lbl = document.createElement("span");
+          lbl.textContent = label;
+          const inp = document.createElement("input");
+          inp.type = "number";
+          inp.step = opts.step || "any";
+          if (opts.min !== undefined) inp.min = String(opts.min);
+          if (opts.max !== undefined) inp.max = String(opts.max);
+          inp.value = String(M.formatNumber(item[key], 3));
+          inp.oninput = () => {
+            const v = parseFloat(inp.value);
+            if (!Number.isFinite(v)) return;
+            if (key === "width" || key === "height") item[key] = Math.max(0.01, Math.abs(v));
+            else if (key === "opacity") item[key] = Math.max(0, Math.min(1, v));
+            else item[key] = v;
+            requestDraw();
+            saveToStorage();
+          };
+          wrap.append(lbl, inp);
+          return wrap;
+        };
+        grid.append(
+          mkField("Center X", "cx"),
+          mkField("Center Y", "cy"),
+          mkField("Width", "width", { min: 0.01 }),
+          mkField("Height", "height", { min: 0.01 }),
+          mkField("Opacity", "opacity", { step: "0.05", min: 0, max: 1 }),
+          mkField("Angle°", "angle", { step: "1" })
+        );
+        body.appendChild(grid);
       } else {
         // Live Desmos/MathQuill-style visual equation editor (^, _, /, √, ∫, d/d[var])
         const line = document.createElement("div");
@@ -3203,6 +3301,61 @@
   $("file-load").onchange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    const isImage = (file.type && file.type.startsWith("image/")) || /\.(png|jpe?g|webp|gif|svg|bmp)$/i.test(file.name);
+    if (isImage) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result);
+        const probe = new Image();
+        probe.onload = () => {
+          const vp = renderer.viewport;
+          const vpW = Math.max(1e-3, vp.xMax - vp.xMin);
+          const vpH = Math.max(1e-3, vp.yMax - vp.yMin);
+          const cx = (vp.xMin + vp.xMax) / 2;
+          const cy = (vp.yMin + vp.yMax) / 2;
+          const natW = probe.naturalWidth || 1;
+          const natH = probe.naturalHeight || 1;
+          const aspect = natW / natH;
+          // Fit image cleanly to ~60% of the current visible viewport preserving aspect ratio.
+          let w = vpW * 0.6;
+          let h = w / aspect;
+          if (h > vpH * 0.65) {
+            h = vpH * 0.65;
+            w = h * aspect;
+          }
+          pushUndo();
+          const imgItem = makeItem({
+            type: "image",
+            name: file.name.replace(/\.[^.]+$/, "") || "Image",
+            src: dataUrl,
+            cx: Number(cx.toPrecision(4)),
+            cy: Number(cy.toPrecision(4)),
+            width: Number(w.toPrecision(4)),
+            height: Number(h.toPrecision(4)),
+            opacity: 1,
+            angle: 0,
+            visible: true,
+          });
+          // Replace the single empty starter row if nothing else is there, otherwise append at bottom.
+          if (items.length === 1 && items[0].type === "expr" && !items[0].expr.trim() && (!items[0].mathTree || !items[0].mathTree.length)) {
+            items = [imgItem];
+          } else {
+            items.push(imgItem);
+          }
+          focusedItemId = imgItem.id;
+          recomputeAll();
+          renderExpressionList();
+          requestDraw();
+          saveToStorage();
+        };
+        probe.onerror = () => alert("Could not load that image file.");
+        probe.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = "";
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = () => {
       try {

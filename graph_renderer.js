@@ -135,6 +135,8 @@
 
       this._shadeCanvas = document.createElement("canvas");
       this._shadeCtx = this._shadeCanvas.getContext("2d");
+      this._imageCache = new Map();
+      this.onImageLoad = null;
 
       this.viewport = { xMin: -10, xMax: 10, yMin: -7, yMax: 7 };
       this.options = {
@@ -1236,6 +1238,44 @@
       ctx.restore();
     }
 
+    _drawImageItem(ctx, item) {
+      if (!item.src) return;
+      let img = this._imageCache.get(item.src);
+      if (!img) {
+        img = new Image();
+        img.onload = () => {
+          if (typeof this.onImageLoad === "function") this.onImageLoad();
+        };
+        img.src = item.src;
+        this._imageCache.set(item.src, img);
+        if (this._imageCache.size > 40) {
+          const firstKey = this._imageCache.keys().next().value;
+          this._imageCache.delete(firstKey);
+        }
+      }
+      if (!img.complete || img.naturalWidth === 0) return;
+
+      const cx = Number.isFinite(Number(item.cx)) ? Number(item.cx) : 0;
+      const cy = Number.isFinite(Number(item.cy)) ? Number(item.cy) : 0;
+      const w = Number.isFinite(Number(item.width)) ? Math.abs(Number(item.width)) : 10;
+      const h = Number.isFinite(Number(item.height)) ? Math.abs(Number(item.height)) : 10;
+      const alpha = Number.isFinite(Number(item.opacity)) ? Math.max(0, Math.min(1, Number(item.opacity))) : 1;
+      const angleDeg = Number.isFinite(Number(item.angle)) ? Number(item.angle) : 0;
+
+      const sx = this.xToScreen(cx);
+      const sy = this.yToScreen(cy);
+      const pw = Math.abs(this.xToScreen(cx + w / 2) - this.xToScreen(cx - w / 2));
+      const ph = Math.abs(this.yToScreen(cy - h / 2) - this.yToScreen(cy + h / 2));
+      if (pw < 0.5 || ph < 0.5) return;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(sx, sy);
+      if (angleDeg !== 0) ctx.rotate((-angleDeg * Math.PI) / 180);
+      ctx.drawImage(img, -pw / 2, -ph / 2, pw, ph);
+      ctx.restore();
+    }
+
     // ── Main Render Entry ────────────────────────────────────────────────────
     render(scene) {
       const ctx = this.ctx;
@@ -1245,9 +1285,16 @@
 
       ctx.fillStyle = pal.bg;
       ctx.fillRect(0, 0, this.width, this.height);
-      this._drawGridAndAxes(ctx, pal);
 
       const { renderItems, evalCtx } = scene;
+      // Pass 0: Background images behind grid/axes & curves (Desmos-style)
+      for (const { item, parsed } of renderItems) {
+        if (!item.visible || parsed.kind !== "image") continue;
+        this._drawImageItem(ctx, item);
+      }
+
+      this._drawGridAndAxes(ctx, pal);
+
       const explicitCurves = [];
       this.draggablePoints = [];
 
