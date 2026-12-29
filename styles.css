@@ -1928,11 +1928,10 @@ body[data-theme="dark"] .mq-selected {
 
 /* ── Classic Desmos Table & Regression Card ────────────────────────────── */
 .desmos-reg-card {
-  margin-top: 6px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  padding: 8px 10px;
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  padding: 10px 2px 2px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1944,23 +1943,37 @@ body[data-theme="dark"] .mq-selected {
   gap: 8px;
 }
 
+.desmos-reg-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .desmos-reg-select {
   flex: 1;
   height: 32px;
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: 5px;
   background: var(--surface);
   color: var(--text);
-  font-size: 13px;
-  font-weight: 500;
+  font-family: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  font-size: 13.5px;
+  font-weight: 400;
   padding: 0 8px;
   cursor: pointer;
 }
 
 .desmos-reg-section-label {
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
   color: var(--text-muted);
   text-transform: uppercase;
   margin-bottom: 2px;
@@ -1968,8 +1981,9 @@ body[data-theme="dark"] .mq-selected {
 
 .desmos-reg-eq {
   font-family: "Times New Roman", Times, "STIX Two Math", serif;
-  font-size: 16.5px;
+  font-size: 15.5px;
   color: var(--text);
+  letter-spacing: 0.01em;
 }
 
 .desmos-reg-cols {
@@ -1980,22 +1994,23 @@ body[data-theme="dark"] .mq-selected {
 }
 
 .desmos-reg-stats {
-  font-family: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
+  font-family: "Times New Roman", Times, serif;
+  font-size: 14.5px;
+  line-height: 1.45;
   color: var(--text);
 }
 
 .plot-res-btn {
   border: 1px solid var(--border-strong);
-  background: var(--surface-alt);
+  background: var(--surface);
   color: var(--text);
-  border-radius: 5px;
+  border-radius: 4px;
   padding: 2px 9px;
-  font-size: 11.5px;
-  font-weight: 600;
+  font-family: "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
-  margin-left: 5px;
+  margin-left: 6px;
 }
 
 .plot-res-btn.active {

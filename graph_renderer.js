@@ -201,9 +201,9 @@
       const dark = this.options.theme === "dark";
       return {
         bg: dark ? "#14161c" : "#ffffff",
-        gridMajor: dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.14)",
-        gridMinor: dark ? "rgba(255,255,255,0.055)" : "rgba(0,0,0,0.055)",
-        axis: dark ? "rgba(255,255,255,0.72)" : "rgba(0,0,0,0.72)",
+        gridMajor: dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.18)",
+        gridMinor: dark ? "rgba(255,255,255,0.055)" : "rgba(0,0,0,0.06)",
+        axis: dark ? "rgba(255,255,255,0.72)" : "rgba(0,0,0,0.75)",
         label: dark ? "#d8dde8" : "#22252c",
         labelBg: dark ? "rgba(20,22,28,0.84)" : "rgba(255,255,255,0.86)",
         keyDot: dark ? "#f1f5f9" : "#111827",
@@ -1316,7 +1316,7 @@
           });
           const xVar = parsed.xVarName || "x1";
           const fn = (x) => M.evalNode(parsed.rhsAst, { [xVar]: x, x }, regCtx);
-          this._drawExplicitY(ctx, Object.assign({}, item, { lineStyle: "dashed" }), fn, parsed, regCtx);
+          this._drawExplicitY(ctx, Object.assign({}, item, { lineStyle: "solid", lineWidth: item.lineWidth || 2.5 }), fn, parsed, regCtx);
           if (item.showResiduals && parsed.residuals) {
             this._drawResiduals(ctx, item, parsed.residuals, pal);
           }

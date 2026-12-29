@@ -815,10 +815,12 @@
         connectPoints: Boolean(spec.connectPoints),
         showLabel: Boolean(spec.showLabel),
         showStats: Boolean(spec.showStats),
-        pointSize: spec.pointSize || 5.2,
+        pointSize: spec.pointSize || 4.2,
         lineStyle: spec.lineStyle || "solid",
-        lineWidth: spec.lineWidth || 2.2,
+        lineWidth: spec.lineWidth || 2.5,
         opacity: spec.opacity ?? 0.92,
+        tableRegression: spec.tableRegression || "",
+        showResiduals: Boolean(spec.showResiduals),
         folderId: spec.folderId || null,
       };
     }
@@ -927,9 +929,34 @@
       }
       vars[item.xCol] = xs;
       vars[item.yCol] = ys;
-      byId[item.id] = { kind: "table", points: pts };
+      byId[item.id] = { kind: "table", points: pts, tableReg: null };
       if (item.visible && !isFolderHidden(item)) {
         renderItems.push({ item, parsed: { kind: "table" }, points: pts });
+      }
+      // Compute embedded in-place table regression (Desmos-style — stays inside the table card!).
+      if (item.tableRegression && pts.length >= 2) {
+        try {
+          const tempCtx = { vars: { [item.xCol]: xs, [item.yCol]: ys }, funcs: {}, angleMode };
+          const knownT = new Set([item.xCol, item.yCol]);
+          const parsedReg = M.parseStatement(item.tableRegression, knownT, new Set());
+          if (parsedReg.kind === "regression") {
+            const reg = M.solveRegression(parsedReg.lhsAst, parsedReg.rhsAst, tempCtx);
+            byId[item.id].tableReg = { reg, rhsAst: parsedReg.rhsAst, xVar: reg.xVarName || item.xCol };
+            if (item.visible && !isFolderHidden(item) && !reg.isScalar) {
+              renderItems.push({
+                item,
+                parsed: {
+                  kind: "regression_curve",
+                  rhsAst: parsedReg.rhsAst,
+                  params: reg.params,
+                  xVarName: reg.xVarName || item.xCol,
+                  residuals: reg.residuals,
+                  restrictionAst: null,
+                },
+              });
+            }
+          }
+        } catch (_) {}
       }
     }
 
@@ -1323,7 +1350,7 @@
       for (const [k, v] of Object.entries(info.regression.params)) {
         rhsPretty = rhsPretty.replace(new RegExp(`\\b${k}\\b`, "g"), M.formatNumber(v, 3));
       }
-      rhsPretty = prettyMath(rhsPretty.replace(new RegExp(`\\b${xVar}\\b`, "g"), "x")).replace(/·x/g, "x");
+      rhsPretty = prettyMath(rhsPretty.replace(new RegExp(`\\b${xVar}\\b`, "g"), "x")).replace(/·x/g, "x").replace(/\+\s*-/g, "− ");
       eqText.textContent = info.regression.isScalar
         ? Object.entries(info.regression.params).map(([k, v]) => `${k} = ${M.formatNumber(v, 5)}`).join("   ")
         : `y = ${rhsPretty.trim()}`;
@@ -1650,16 +1677,16 @@
           regSel.appendChild(opt);
         }
         regSel.onchange = () => {
-          if (!regSel.value) return;
+          // Update regression IN PLACE right inside the table card (never spawn duplicate rows!).
           pushUndo();
-          const idx = items.findIndex((x) => x.id === item.id);
-          items.splice(idx + 1, 0, makeItem({ type: "expr", expr: regSel.value, showResiduals: true }));
-          regSel.value = "";
+          item.tableRegression = regSel.value;
+          if (!item.tableRegression) item.showResiduals = false;
           recomputeAll();
           renderExpressionList();
           requestDraw();
           saveToStorage();
         };
+        regSel.value = item.tableRegression || "";
 
         const statsBtn = document.createElement("button");
         statsBtn.className = "mini-btn";
@@ -1681,6 +1708,91 @@
         };
         actions.append(addRowBtn, regSel, statsBtn, connBtn);
         body.appendChild(actions);
+
+        // Render embedded Desmos-style regression card right inside this table row!
+        const tInfo = evalCache.byId[item.id];
+        if (item.tableRegression && tInfo && tInfo.tableReg) {
+          const { reg } = tInfo.tableReg;
+          const card = document.createElement("div");
+          card.className = "desmos-reg-card";
+
+          const eqFmt = (raw) => String(raw || "")
+            .replace(/\+\s*-/g, "− ")
+            .replace(/\b(\w+)\^4\b/g, "$1⁴")
+            .replace(/\b(\w+)\^3\b/g, "$1³")
+            .replace(/\b(\w+)\^2\b/g, "$1²")
+            .replace(/\*/g, "·");
+
+          const hdr = document.createElement("div");
+          hdr.className = "desmos-reg-header";
+          const icon = document.createElement("span");
+          icon.className = "desmos-reg-icon";
+          icon.style.background = item.color;
+          icon.textContent = "∿";
+          const labelSpan = document.createElement("span");
+          labelSpan.style.cssText = "flex:1;font-size:13.5px;color:var(--text);font-weight:500;";
+          const matchModel = models.find(([v]) => v === item.tableRegression);
+          labelSpan.textContent = matchModel ? matchModel[1].replace(/\s*\(.*\)/, "") : "Regression";
+          const clearReg = document.createElement("button");
+          clearReg.className = "delete-btn";
+          clearReg.style.opacity = "0.7";
+          clearReg.textContent = "✕";
+          clearReg.title = "Remove regression";
+          clearReg.onclick = () => {
+            pushUndo();
+            item.tableRegression = "";
+            item.showResiduals = false;
+            recomputeAll();
+            renderExpressionList();
+            requestDraw();
+            saveToStorage();
+          };
+          hdr.append(icon, labelSpan, clearReg);
+          card.appendChild(hdr);
+
+          const eqWrap = document.createElement("div");
+          let rhsPretty = (item.tableRegression.split("~")[1] || "").trim();
+          for (const [k, v] of Object.entries(reg.params || {})) {
+            rhsPretty = rhsPretty.replace(new RegExp(`\\b${k}\\b`, "g"), M.formatNumber(v, 3));
+          }
+          rhsPretty = prettyMath(rhsPretty.replace(new RegExp(`\\b${item.xCol}\\b`, "g"), "x"))
+            .replace(/·x/g, "x")
+            .replace(/\+\s*-/g, "− ");
+          eqWrap.innerHTML = `<div class="desmos-reg-section-label">EQUATION</div><div class="desmos-reg-eq">y = ${rhsPretty}</div>`;
+          card.appendChild(eqWrap);
+
+          const cols = document.createElement("div");
+          cols.className = "desmos-reg-cols";
+          const xs = item.rows.map((r) => parseFloat(r.x)).filter(Number.isFinite);
+          const ys = item.rows.map((r) => parseFloat(r.y)).filter(Number.isFinite);
+          const rCorr = (xs.length >= 2 && ys.length >= 2) ? M.statCorr(xs, ys) : NaN;
+          const statCol = document.createElement("div");
+          statCol.innerHTML =
+            `<div class="desmos-reg-section-label">STATISTICS</div>` +
+            `<div class="desmos-reg-stats">` +
+            `<div><i>R</i>² = ${M.formatNumber(reg.r2, 4)}</div>` +
+            (item.tableRegression.includes("m*") && Number.isFinite(rCorr) ? `<div><i>r</i> = ${M.formatNumber(rCorr, 4)}</div>` : "") +
+            `</div>`;
+          const resCol = document.createElement("div");
+          resCol.innerHTML = `<div class="desmos-reg-section-label">RESIDUALS</div>`;
+          const resLine = document.createElement("div");
+          resLine.className = "desmos-reg-stats";
+          resLine.innerHTML = `<i>e</i>₁`;
+          const plotBtn = document.createElement("button");
+          plotBtn.className = "plot-res-btn" + (item.showResiduals ? " active" : "");
+          plotBtn.textContent = item.showResiduals ? "hide" : "plot";
+          plotBtn.onclick = () => {
+            item.showResiduals = !item.showResiduals;
+            renderExpressionList();
+            requestDraw();
+            saveToStorage();
+          };
+          resLine.appendChild(plotBtn);
+          resCol.appendChild(resLine);
+          cols.append(statCol, resCol);
+          card.appendChild(cols);
+          body.appendChild(card);
+        }
 
         if (item.showStats) {
           const xs = item.rows.map((r) => parseFloat(r.x)).filter(Number.isFinite);
