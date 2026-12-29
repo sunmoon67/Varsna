@@ -61,7 +61,7 @@ html, body {
 /* ── Top Header ─────────────────────────────────────────────────────────── */
 .topbar {
   height: 46px;
-  background: #000000;
+  background: #1f1f1f;
   color: #ffffff;
   display: flex;
   align-items: center;
