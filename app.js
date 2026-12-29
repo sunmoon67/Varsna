@@ -1251,6 +1251,10 @@
       } else if (info.result && info.result.__point) {
         setInlineAnswer(`(${M.formatNumber(info.result.x, 4)}, ${M.formatNumber(info.result.y, 4)})`);
       } else {
+        // Don't flash "= undefined" while user is halfway through typing a bare function name (like "log")
+        if (info.kind === "value" && Number.isNaN(info.result) && M.BUILTIN_FUNCS && M.BUILTIN_FUNCS.has(item.expr.trim())) {
+          return;
+        }
         setInlineAnswer(formatResultValue(info.result), typeof info.result === "number" ? info.result : null);
       }
     } else if (info.kind === "integral_area" && info.result !== null) {
@@ -2327,7 +2331,7 @@
       { label: "exp", ins: "exp(" },
       { label: "ln", ins: "ln(" },
       { label: "log", ins: "log(" },
-      { html: "log<sub><i>a</i></sub>", ins: "log(", title: "log(x, a) — custom base" },
+      { html: "log<sub><i>a</i></sub>", ins: "logb(", title: "log base a: logₐ(x)" },
       { html: "<span style=\"display:inline-flex;flex-direction:column;line-height:0.9;font-size:10px;\"><span style=\"border-bottom:1px solid currentColor;padding:0 2px;\"><i>d</i></span><span><i>dx</i></span></span>", ins: "d/dx(", title: "Derivative d/dx(...)" },
       { html: "<i>f′</i>", ins: "f'(x)", title: "Prime derivative f'(x)" },
       { label: "∫", action: "integral", title: "Definite Integral ∫" },

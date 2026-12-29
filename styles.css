@@ -912,6 +912,27 @@ body[data-theme="dark"] .mq-selected {
   min-width: 12px;
 }
 
+.mq-logb {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+
+.mq-fn-name {
+  font-style: normal;
+  font-weight: 400;
+  padding-right: 1px;
+}
+
+.mq-log-base {
+  min-width: 10px;
+}
+
+.mq-log-arg {
+  min-width: 14px;
+  padding: 0 2px;
+}
+
 .mq-int {
   display: inline-flex;
   align-items: center;

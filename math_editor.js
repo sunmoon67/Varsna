@@ -112,6 +112,24 @@
         continue;
       }
 
+      // log(arg, base) -> visual log_[base](arg) block
+      if (/^log\s*\(/.test(rest) && (i === 0 || !/[a-zA-Z0-9_]/.test(s[i - 1]))) {
+        const m = /^log\s*\(/.exec(rest);
+        i += m[0].length - 1;
+        const inner = readGroup("(", ")");
+        const args = splitTopCommas(inner);
+        if (args.length === 2) {
+          out.push({
+            t: "logb",
+            base: parseItems(args[1]),
+            arg: parseItems(args[0]),
+          });
+          continue;
+        }
+        out.push(makeCh("l"), makeCh("o"), makeCh("g"), makeCh("("), ...parseItems(inner), makeCh(")"));
+        continue;
+      }
+
       // sqrt(...) / √(...) -> visual radical block
       if (/^(?:sqrt|√)\s*\(/.test(rest) && (i === 0 || !/[a-zA-Z0-9_]/.test(s[i - 1]))) {
         const m = /^(?:sqrt|√)\s*\(/.exec(rest);
@@ -210,6 +228,14 @@
       } else if (n.t === "sqrt") {
         const inner = serializeItems(n.items).trim();
         s += `sqrt(${inner})`;
+      } else if (n.t === "logb") {
+        const base = serializeItems(n.base).trim();
+        const arg = serializeItems(n.arg).trim();
+        if (base && arg) {
+          s += `log((${arg}), (${base}))`;
+        } else {
+          return "";
+        }
       } else if (n.t === "int") {
         const lo = serializeItems(n.lo).trim();
         const hi = serializeItems(n.hi).trim();
@@ -244,6 +270,8 @@
         if (!serializeItems(n.num).trim() || !serializeItems(n.den).trim()) return true;
       } else if (n.t === "sqrt") {
         if (!serializeItems(n.items).trim()) return true;
+      } else if (n.t === "logb") {
+        if (!serializeItems(n.base).trim() || !serializeItems(n.arg).trim()) return true;
       } else if (n.t === "sup" || n.t === "sub") {
         if (hasIncompleteBlock(n.items)) return true;
       }
@@ -255,6 +283,7 @@
   function childSlots(node) {
     if (node.t === "sup" || node.t === "sub" || node.t === "sqrt") return ["items"];
     if (node.t === "frac") return ["num", "den"];
+    if (node.t === "logb") return ["base", "arg"];
     if (node.t === "int") return ["lo", "hi", "body", "v"];
     if (node.t === "deriv") return ["v", "body"];
     return [];
@@ -445,6 +474,11 @@
       this.insertBlock({ t: "sqrt", items: [] }, "items");
     }
 
+    insertLogBase(baseInitial = "") {
+      const baseItems = baseInitial ? baseInitial.split("").map(makeCh) : [];
+      this.insertBlock({ t: "logb", base: baseItems, arg: [] }, "base");
+    }
+
     insertFrac() {
       const num = this.popNumerator();
       const frac = { t: "frac", num, den: [] };
@@ -459,16 +493,30 @@
       const arr = this.activeArr();
       const top = this.stack.length > 1 ? this.stack[this.stack.length - 1] : null;
 
-      // Inside deriv variable slot (d/d[v]), typing '(' jumps straight into the function body!
+      // Inside deriv variable slot (d/d[v]) or log base slot (log_[b]), typing '(' jumps straight into body/arg!
       if (top && top.node.t === "deriv" && top.key === "v" && ch === "(") {
         top.key = "body";
         this.pos = 0;
         this.render();
         return;
       }
+      if (top && top.node.t === "logb" && top.key === "base" && ch === "(") {
+        top.key = "arg";
+        this.pos = 0;
+        this.render();
+        return;
+      }
 
-      // Inside subscript/superscript, typing '=', '~', or ',' exits to baseline first (Desmos muscle memory!).
-      if (top && (top.node.t === "sub" || top.node.t === "sup") && (ch === "=" || ch === "~" || ch === ",")) {
+      // Inside subscript, typing operators/delimiters exits back to baseline automatically (Desmos muscle memory!).
+      if (top && top.node.t === "sub" && /^[=~\,()+\-*\/^<>≤≥≠\[\]{}]$/.test(ch)) {
+        this.stack.pop();
+        this.pos = top.parentIdx + 1;
+        this.insertChar(ch);
+        return;
+      }
+
+      // Inside superscript, typing '=', '~', or ',' exits to baseline first.
+      if (top && top.node.t === "sup" && (ch === "=" || ch === "~" || ch === ",")) {
         this.stack.pop();
         this.pos = top.parentIdx + 1;
         this.insertChar(ch);
@@ -476,7 +524,28 @@
       }
 
       if (ch === "^") { this.insertSup(); return; }
-      if (ch === "_") { this.insertSub(); return; }
+      if (ch === "_") {
+        // Typing log_ jumps straight into a visual log_[base](arg) block!
+        const wLog = this.wordBeforeCursor();
+        if (wLog.toLowerCase() === "log") {
+          this.removeBeforeCursor(wLog.length);
+          this.insertLogBase();
+          return;
+        }
+        this.insertSub();
+        return;
+      }
+
+      // Desmos auto-subscript: typing a digit right after a letter (L1, x1, y2, mx1) turns into subscript!
+      if (/^[0-9]$/.test(ch) && (!top || (top.node.t !== "sub" && top.node.t !== "sup"))) {
+        const w = this.wordBeforeCursor();
+        const wl = w.toLowerCase();
+        const isFnPrefix = /^(log|sin|cos|tan|csc|sec|cot|asin|acos|atan|sinh|cosh|tanh|chi|var|exp|abs|sqrt|mod|gcd|lcm|mean|max|min|sum|prod)$/.test(wl);
+        if (/[a-zA-Z]$/.test(w) && !isFnPrefix) {
+          this.insertSub(ch);
+          return;
+        }
+      }
       if (ch === "/") {
         // Check if user just typed d/d -> convert to visual Leibniz derivative d/d[v](...)!
         const w = this.wordBeforeCursor();
@@ -565,6 +634,7 @@
       if (str === "^") { this.insertSup(); return; }
       if (str === "_") { this.insertSub(); return; }
       if (str === "sqrt(") { this.insertSqrt(); return; }
+      if (str === "logb(") { this.insertLogBase(); return; }
       if (str === "d/dx(") { this.insertDeriv("x"); return; }
       if (str === "int(" || str === "∫(") { this.insertIntegral(); return; }
       if (str === "/") { this.insertFrac(); return; }
@@ -883,6 +953,20 @@
           rad.textContent = "√";
           el.appendChild(rad);
           el.appendChild(this.renderArray(item, "items", pathSoFar.concat([{ node: item, key: "items", parentIdx: i }]), "mq-sqrt-body"));
+          span.appendChild(el);
+        } else if (item.t === "logb") {
+          const el = document.createElement("span");
+          el.className = "mq-logb";
+          const lbl = document.createElement("span");
+          lbl.className = "mq-fn-name";
+          lbl.textContent = "log";
+          const baseEl = document.createElement("span");
+          baseEl.className = "mq-sub mq-log-base";
+          baseEl.appendChild(this.renderArray(item, "base", pathSoFar.concat([{ node: item, key: "base", parentIdx: i }])));
+          const lp = document.createElement("span"); lp.className = "mq-ch"; lp.textContent = "(";
+          const argEl = this.renderArray(item, "arg", pathSoFar.concat([{ node: item, key: "arg", parentIdx: i }]), "mq-log-arg");
+          const rp = document.createElement("span"); rp.className = "mq-ch"; rp.textContent = ")";
+          el.append(lbl, baseEl, lp, argEl, rp);
           span.appendChild(el);
         } else if (item.t === "int") {
           const el = document.createElement("span");
