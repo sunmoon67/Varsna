@@ -839,6 +839,11 @@ html, body {
   font-style: italic;
 }
 
+.mq-ch.mq-fn {
+  font-style: normal;
+  font-weight: 400;
+}
+
 .mq-ch.mq-op {
   padding: 0 2px;
 }

@@ -990,13 +990,56 @@
         return c;
       };
 
+      // Mark built-in function / operator names (sin, cos, log, mean, median, stdev, histogram, ...)
+      // so they render upright in normal Roman font just like Desmos while variables stay italic!
+      const OPERATOR_NAMES = new Set([
+        "sin", "cos", "tan", "csc", "sec", "cot",
+        "arcsin", "arccos", "arctan", "asin", "acos", "atan",
+        "sinh", "cosh", "tanh", "csch", "sech", "coth",
+        "arcsinh", "arccosh", "arctanh", "asinh", "acosh", "atanh",
+        "exp", "ln", "log", "sqrt", "cbrt", "nthroot", "abs", "sign", "sgn",
+        "floor", "ceil", "round", "mod", "gcd", "lcm", "npr", "ncr", "min", "max",
+        "mean", "median", "stdev", "stdevp", "var", "varp", "mad", "cov", "covp",
+        "corr", "spearman", "quantile", "quartile", "stats", "total", "length",
+        "count", "join", "sort", "shuffle", "unique", "repeat", "for",
+        "histogram", "boxplot", "dotplot", "normaldist", "tdist",
+        "binomialdist", "poissondist", "uniformdist", "chisqdist", "chi2dist",
+        "pdf", "cdf", "inversecdf", "random", "distance", "midpoint", "polygon",
+        "deriv", "int", "sum", "prod",
+      ]);
+      const builtinSet = global.MathEngine && global.MathEngine.BUILTIN_FUNCS;
+      const fnIdx = new Set();
+      let runStart = -1;
+      let runText = "";
+      const flushRun = () => {
+        if (runStart >= 0) {
+          const low = runText.toLowerCase();
+          if (OPERATOR_NAMES.has(low) || (builtinSet && builtinSet.has(low))) {
+            for (let k = runStart; k < runStart + runText.length; k++) fnIdx.add(k);
+          }
+          runStart = -1;
+          runText = "";
+        }
+      };
+      for (let i = 0; i < arr.length; i++) {
+        const it = arr[i];
+        if (it.t === "ch" && /[a-zA-Z]/.test(it.v)) {
+          if (runStart < 0) runStart = i;
+          runText += it.v;
+        } else {
+          flushRun();
+        }
+      }
+      flushRun();
+
       if (isHere && this.pos === 0) span.appendChild(makeCaret());
 
       for (let i = 0; i < arr.length; i++) {
         const item = arr[i];
         if (item.t === "ch") {
           const ch = document.createElement("span");
-          ch.className = "mq-ch" + (/[a-zA-Zπθτ]/.test(item.v) ? " mq-var" : /[+\-−=<>≤≥≠~*/,]/.test(item.v) ? " mq-op" : item.v === "'" ? " mq-prime" : "");
+          const isFn = fnIdx.has(i);
+          ch.className = "mq-ch" + (isFn ? " mq-fn" : /[a-zA-Zπθτ]/.test(item.v) ? " mq-var" : /[+\-−=<>≤≥≠~*/,]/.test(item.v) ? " mq-op" : item.v === "'" ? " mq-prime" : "");
           ch.textContent = item.v === "-" ? "−" : item.v === "*" ? "·" : item.v;
           ch.addEventListener("mousedown", (ev) => {
             const rect = ch.getBoundingClientRect();
