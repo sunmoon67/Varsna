@@ -552,6 +552,7 @@
       }
 
       if (ch === "^") { this.insertSup(); return; }
+      if (ch === "√") { this.insertSqrt(); return; }
       if (ch === "_") {
         // Typing log_ jumps straight into a visual log_[base](arg) block!
         const wLog = this.wordBeforeCursor();
@@ -611,6 +612,11 @@
         this.insertIntegral();
         return;
       }
+      if (lower === "sqrt") {
+        this.removeBeforeCursor(word.length);
+        this.insertSqrt();
+        return;
+      }
       if (lower === "pi") {
         this.removeBeforeCursor(word.length);
         this.activeArr().splice(this.pos, 0, makeCh("π"));
@@ -661,7 +667,7 @@
       }
       if (str === "^") { this.insertSup(); return; }
       if (str === "_") { this.insertSub(); return; }
-      if (str === "sqrt(") { this.insertSqrt(); return; }
+      if (str === "sqrt(" || str === "√(" || str === "√") { this.insertSqrt(); return; }
       if (str === "logb(") { this.insertLogBase(); return; }
       if (str === "d/dx(") { this.insertDeriv("x"); return; }
       if (str === "int(" || str === "∫(") { this.insertIntegral(); return; }

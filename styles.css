@@ -907,20 +907,23 @@ body[data-theme="dark"] .mq-selected {
   display: inline-flex;
   align-items: stretch;
   vertical-align: middle;
-  margin: 0 1px;
+  margin: 1px 2px;
 }
 
 .mq-rad {
-  font-size: 1.12em;
-  line-height: 1.05;
-  margin-right: 1px;
+  font-size: 1.18em;
+  line-height: 1;
+  margin-right: -1px;
+  transform: translateY(-0.04em);
   user-select: none;
 }
 
 .mq-sqrt-body {
-  border-top: 1.4px solid currentColor;
-  padding: 1px 4px 0 2px;
-  min-width: 12px;
+  display: inline-flex;
+  align-items: center;
+  border-top: 1.5px solid currentColor;
+  padding: 2px 5px 0 3px;
+  min-width: 14px;
 }
 
 .mq-logb {
