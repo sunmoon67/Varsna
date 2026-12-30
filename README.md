@@ -111,6 +111,6 @@ Works out of the box with `Dockerfile`, `render.yaml`, or `Procfile` on Render, 
 
 **If Varsna helped you or your classroom, give it a ⭐ star and share it!**
 
-Made with curiosity & math · [MIT License](LICENSE)
+Created by **Srivarshini Senthilnathan** (`@sunmoon67`) · [MIT License](LICENSE)
 
 </div>
