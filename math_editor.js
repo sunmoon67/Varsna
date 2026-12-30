@@ -587,6 +587,21 @@
         return;
       }
 
+      // If user just typed "inf" -> "∞", smoothly ignore the remaining letters of "infinity".
+      if (this._infTail && this._infTail.length > 0) {
+        if (ch.toLowerCase() === this._infTail[0]) {
+          this._infTail = this._infTail.slice(1);
+          return;
+        }
+        this._infTail = "";
+      }
+
+      // If inside d/d[v](...) with empty v slot and user types 'd' (typing "d/dx" from keyboard!),
+      // skip the duplicate 'd' so "d/dx" renders cleanly instead of "d/ddx".
+      if (ch === "d" && top && top.node.t === "deriv" && top.key === "v" && arr.length === 0) {
+        return;
+      }
+
       // Auto-replace <=, >=, !=
       if (ch === "=" && this.pos > 0 && arr[this.pos - 1].t === "ch") {
         const p = arr[this.pos - 1].v;
@@ -634,6 +649,7 @@
         this.removeBeforeCursor(word.length);
         this.activeArr().splice(this.pos, 0, makeCh("∞"));
         this.pos++;
+        this._infTail = "inity";
       } else if (ch === "(" && lower === "" && this.pos >= 5) {
         // Check sqrt(
         const beforeParen = this.getTextBefore(this.pos - 1);

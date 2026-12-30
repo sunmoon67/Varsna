@@ -776,6 +776,7 @@
          .replace(/θ/g, "theta")
          .replace(/τ/g, "tau")
          .replace(/φ/g, "phi")
+         .replace(/∞inity/gi, "inf")
          .replace(/∞/g, "inf")
          .replace(/√/g, "sqrt")
          .replace(/∫/g, "int")
@@ -946,7 +947,7 @@
   function splitIdentRun(word, knownSymbols) {
     const out = [];
     let i = 0;
-    const allKnown = [];
+    const allKnown = ["theta"];
     for (const k of BUILTIN_FUNCS) allKnown.push(k);
     for (const k of Object.keys(CONSTANTS)) allKnown.push(k);
     if (knownSymbols) {
@@ -960,7 +961,7 @@
       let matched = null;
 
       // Exact match for the entire remainder takes top priority.
-      if (BUILTIN_FUNCS.has(rest) || Object.prototype.hasOwnProperty.call(CONSTANTS, rest) ||
+      if (rest === "theta" || BUILTIN_FUNCS.has(rest) || Object.prototype.hasOwnProperty.call(CONSTANTS, rest) ||
           (knownSymbols && knownSymbols.has(rest))) {
         out.push(rest);
         break;
@@ -1560,7 +1561,7 @@
     );
   }
 
-  function integrate(f, a, b) {
+  function integrateFinite(f, a, b) {
     if (!Number.isFinite(a) || !Number.isFinite(b)) return NaN;
     if (a === b) return 0;
     const sign = a > b ? -1 : 1;
@@ -1570,7 +1571,6 @@
       const v = f(x);
       return Number.isFinite(v) ? v : 0;
     };
-    // Subdivide into 8 initial panels to avoid missing odd/periodic cancellations (e.g., sin on 0..2pi).
     const panels = 8;
     const step = (hi - lo) / panels;
     let total = 0;
@@ -1582,15 +1582,75 @@
     return sign * total;
   }
 
+  function integrate(f, a, b) {
+    if (Number.isNaN(a) || Number.isNaN(b)) return NaN;
+    if (a === b) return 0;
+    const aInf = !Number.isFinite(a);
+    const bInf = !Number.isFinite(b);
+    if (!aInf && !bInf) return integrateFinite(f, a, b);
+
+    // Improper integrals via smooth coordinate transforms + divergence guard!
+    if (aInf && bInf) {
+      if (a > b) return -integrate(f, b, a);
+      const left = integrate(f, -Infinity, 0);
+      const right = integrate(f, 0, Infinity);
+      return Number.isFinite(left) && Number.isFinite(right) ? left + right : NaN;
+    }
+    if (b === Infinity && Number.isFinite(a)) {
+      // x = a + t/(1-t), t in [0, 1), dx = dt/(1-t)^2
+      const g = (t) => {
+        if (t >= 1 - 1e-9) return 0;
+        const oneMinus = 1 - t;
+        const x = a + t / oneMinus;
+        const v = f(x);
+        return Number.isFinite(v) ? v / (oneMinus * oneMinus) : 0;
+      };
+      // Check tail divergence by comparing [a, 1e4] vs [a, 1e6]
+      const tail1 = Math.abs(integrateFinite(f, a + 1000, a + 10000));
+      const tail2 = Math.abs(integrateFinite(f, a + 10000, a + 100000));
+      if (!Number.isFinite(tail1) || !Number.isFinite(tail2) || (tail2 > 0.05 && tail2 >= tail1 * 0.6)) {
+        return NaN; // Divergent improper integral (e.g. int_1^inf 1/x dx)
+      }
+      const res = integrateFinite(g, 0, 1 - 1e-7);
+      return Number.isFinite(res) && Math.abs(res) < 1e12 ? res : NaN;
+    }
+    if (a === -Infinity && Number.isFinite(b)) {
+      return integrate((x) => f(-x), -b, Infinity);
+    }
+    if (a === Infinity && Number.isFinite(b)) return -integrate(f, b, Infinity);
+    if (b === -Infinity && Number.isFinite(a)) return -integrate(f, -Infinity, a);
+    return NaN;
+  }
+
   // ── High-Accuracy Numerical Differentiation ────────────────────────────────
   function numericDeriv(f, x, order = 1) {
     if (order <= 0) return f(x);
     if (order === 1) {
       const h = Math.max(1e-6, Math.abs(x) * 1e-6);
+      const f0 = f(x);
       const fm2 = f(x - 2 * h);
       const fm1 = f(x - h);
       const fp1 = f(x + h);
       const fp2 = f(x + 2 * h);
+      // Detect non-differentiable corners (like |x| at x = 0) & jump discontinuities!
+      if (Number.isFinite(f0) && Number.isFinite(fm1) && Number.isFinite(fp1)) {
+        const dl1 = (f0 - fm1) / h;
+        const dr1 = (fp1 - f0) / h;
+        const scale = Math.max(1, Math.abs(dl1) + Math.abs(dr1));
+        if (Math.abs(dr1 - dl1) > 1e-2 * scale) {
+          // Confirm at smaller h so high-curvature smooth curves never false-positive.
+          const h2 = h * 0.1;
+          const fm1s = f(x - h2);
+          const fp1s = f(x + h2);
+          if (Number.isFinite(fm1s) && Number.isFinite(fp1s)) {
+            const dl2 = (f0 - fm1s) / h2;
+            const dr2 = (fp1s - f0) / h2;
+            if (Math.abs(dr2 - dl2) > 0.5 * Math.abs(dr1 - dl1)) {
+              return NaN; // Corner / cusp / jump -> undefined derivative!
+            }
+          }
+        }
+      }
       if ([fm2, fm1, fp1, fp2].every(Number.isFinite)) {
         return (-fp2 + 8 * fp1 - 8 * fm1 + fm2) / (12 * h);
       }
@@ -1722,7 +1782,7 @@
           case "log": case "log10":
             return bin("/", du, bin("*", u, symNum(Math.LN10)));
           case "sqrt": return bin("/", du, bin("*", symNum(2), node));
-          case "abs": return bin("*", call("sign", [u]), du);
+          case "abs": return bin("*", bin("/", u, node), du);
           case "sinh": return bin("*", call("cosh", [u]), du);
           case "cosh": return bin("*", call("sinh", [u]), du);
           case "tanh": return bin("/", du, bin("^", call("cosh", [u]), symNum(2)));
@@ -1822,6 +1882,20 @@
   }
 
   // ── AST Evaluator (supports scalars, lists, points, complex, closures) ────
+  function realPow(x, y) {
+    if (x < 0 && !Number.isInteger(y) && Number.isFinite(y)) {
+      // Support real odd roots on negative bases: (-8)^(1/3) = -2, (-8)^(2/3) = 4, (-32)^(1/5) = -2.
+      for (let q = 3; q <= 99; q += 2) {
+        const p = Math.round(y * q);
+        if (Math.abs(y - p / q) < 1e-9) {
+          const sign = Math.abs(p) % 2 === 1 ? -1 : 1;
+          return sign * Math.pow(-x, p / q);
+        }
+      }
+    }
+    return Math.pow(x, y);
+  }
+
   function broadcastBinary(op, a, b, complexMode = false) {
     const fn = (x, y) => {
       switch (op) {
@@ -1830,7 +1904,7 @@
         case "*": return x * y;
         case "/": return y === 0 ? NaN : x / y;
         case "%": return ((x % y) + y) % y;
-        case "^": return Math.pow(x, y);
+        case "^": return realPow(x, y);
         default: return NaN;
       }
     };

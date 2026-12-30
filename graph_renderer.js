@@ -591,6 +591,14 @@
         ctx.restore();
       }
 
+      const hasStepCall = (node) => {
+        if (!node) return false;
+        if (node.type === "call" && (node.name === "floor" || node.name === "ceil" || node.name === "round" || node.name === "sign" || node.name === "sgn")) return true;
+        return hasStepCall(node.left) || hasStepCall(node.right) || hasStepCall(node.arg) ||
+          (Array.isArray(node.args) && node.args.some(hasStepCall));
+      };
+      const isStepExpr = Boolean(parsed && parsed.ast && hasStepCall(parsed.ast));
+
       ctx.save();
       this._applyStrokeStyle(ctx, item, fillOp === "<" || fillOp === ">");
       ctx.beginPath();
@@ -598,7 +606,8 @@
       for (let i = 0; i <= samples; i++) {
         const p = pts[i];
         if (!p) { prev = null; continue; }
-        if (!prev || Math.abs(p.y - prev.y) > jumpLimit) ctx.moveTo(p.sx, p.sy);
+        const stepJump = isStepExpr && prev && Math.abs(p.y - prev.y) >= 0.4;
+        if (!prev || stepJump || Math.abs(p.y - prev.y) > jumpLimit) ctx.moveTo(p.sx, p.sy);
         else ctx.lineTo(p.sx, p.sy);
         prev = p;
       }
@@ -688,6 +697,56 @@
         const hi = M.evalNode(parsed.hiAst, { x }, evalCtx);
         lowPts.push(Number.isFinite(lo) ? { sx: this.xToScreen(x), sy: this.yToScreen(lo) } : null);
         hiPts.push(Number.isFinite(hi) ? { sx: this.xToScreen(x), sy: this.yToScreen(hi) } : null);
+      }
+
+      ctx.save();
+      ctx.fillStyle = hexToRgba(item.color, 0.22);
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i <= samples; i++) {
+        if (!lowPts[i] || !hiPts[i]) continue;
+        if (!started) { ctx.moveTo(lowPts[i].sx, lowPts[i].sy); started = true; }
+        else ctx.lineTo(lowPts[i].sx, lowPts[i].sy);
+      }
+      for (let i = samples; i >= 0; i--) {
+        if (!lowPts[i] || !hiPts[i]) continue;
+        ctx.lineTo(hiPts[i].sx, hiPts[i].sy);
+      }
+      if (started) { ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+
+      const drawBound = (arr, dashed) => {
+        ctx.save();
+        this._applyStrokeStyle(ctx, item, dashed);
+        ctx.beginPath();
+        let prev = null;
+        for (const p of arr) {
+          if (!p) { prev = null; continue; }
+          if (!prev) ctx.moveTo(p.sx, p.sy);
+          else ctx.lineTo(p.sx, p.sy);
+          prev = p;
+        }
+        ctx.stroke();
+        ctx.restore();
+      };
+      drawBound(lowPts, parsed.op1 === "<" || parsed.op1 === ">");
+      drawBound(hiPts, parsed.op2 === "<" || parsed.op2 === ">");
+    }
+
+    _drawBandX(ctx, item, parsed, evalCtx) {
+      const vp = this.viewport;
+      const samples = Math.min(1000, Math.max(240, Math.round(this.height * 1.1)));
+      const dy = (vp.yMax - vp.yMin) / samples;
+      const lowPts = [], hiPts = [];
+      for (let i = 0; i <= samples; i++) {
+        const y = vp.yMin + i * dy;
+        if (!this._restrictionOk(parsed, { y }, evalCtx)) {
+          lowPts.push(null); hiPts.push(null); continue;
+        }
+        const lo = M.evalNode(parsed.lowAst, { y }, evalCtx);
+        const hi = M.evalNode(parsed.hiAst, { y }, evalCtx);
+        lowPts.push(Number.isFinite(lo) ? { sx: this.xToScreen(lo), sy: this.yToScreen(y) } : null);
+        hiPts.push(Number.isFinite(hi) ? { sx: this.xToScreen(hi), sy: this.yToScreen(y) } : null);
       }
 
       ctx.save();
@@ -1549,6 +1608,8 @@
           this._drawExplicitX(ctx, item, (y) => M.evalNode(parsed.ast, { y }, evalCtx), parsed, evalCtx, parsed.op);
         } else if (parsed.kind === "band_y") {
           this._drawBandY(ctx, item, parsed, evalCtx);
+        } else if (parsed.kind === "band_x") {
+          this._drawBandX(ctx, item, parsed, evalCtx);
         } else if (parsed.kind === "inequality_implicit") {
           this._drawImplicit(ctx, item, parsed, evalCtx, true);
         } else if (parsed.kind === "integral_area") {
