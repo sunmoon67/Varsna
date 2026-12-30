@@ -3062,11 +3062,41 @@ body[data-theme="dark"] .desmos-keypad .kp-key.kp-num {
 }
 
 @media (max-width: 720px) {
+  .topbar {
+    gap: 6px;
+    padding: 0 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .topbar::-webkit-scrollbar {
+    display: none;
+  }
+  .topbar-actions {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .topbar-actions .top-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .topbar-actions .top-btn:not(.icon-only) {
+    padding: 4px 7px;
+    font-size: 11.5px;
+  }
+  #examples-menu {
+    position: fixed;
+    top: 48px;
+    right: 8px;
+    left: auto;
+    max-width: calc(100vw - 16px);
+    min-width: 200px;
+  }
   .workspace {
     flex-direction: column-reverse;
   }
   .sidebar {
     width: 100%;
+    min-width: 0;
     max-width: none;
     height: 44%;
     border-right: none;
@@ -3075,11 +3105,13 @@ body[data-theme="dark"] .desmos-keypad .kp-key.kp-num {
   .resizer {
     display: none;
   }
-  .topbar-actions .top-btn:not(.icon-only) {
-    padding: 4px 7px;
-    font-size: 11.5px;
-  }
   .offline-badge {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  #graph-title {
     display: none;
   }
 }

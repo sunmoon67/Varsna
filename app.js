@@ -967,8 +967,9 @@
       if (item.visible && !isFolderHidden(item)) {
         renderItems.push({ item, parsed: { kind: "table" }, points: pts });
       }
-      // Compute embedded in-place table regression (Desmos-style — stays inside the table card!).
-      if (item.tableRegression && pts.length >= 2) {
+      // Compute embedded in-place table regression (blocked if teacher disables regressions in Test Mode).
+      const regBlocked = lockdown.active && lockdown.restrictions.regression;
+      if (item.tableRegression && pts.length >= 2 && !regBlocked) {
         try {
           const tempCtx = { vars: { [item.xCol]: xs, [item.yCol]: ys }, funcs: {}, angleMode };
           const knownT = new Set([item.xCol, item.yCol]);
@@ -1044,9 +1045,46 @@
       }
     }
 
+    const astUsesCalculus = (node) => {
+      if (!node) return false;
+      if (node.type === "prime_call") return true;
+      if (node.type === "call" && (node.name === "deriv" || node.name === "int" || node.name === "sum" || node.name === "prod")) return true;
+      return astUsesCalculus(node.left) || astUsesCalculus(node.right) || astUsesCalculus(node.arg) ||
+        astUsesCalculus(node.bodyAst) || astUsesCalculus(node.lowAst) || astUsesCalculus(node.hiAst) ||
+        astUsesCalculus(node.xAst) || astUsesCalculus(node.yAst) ||
+        (Array.isArray(node.args) && node.args.some(astUsesCalculus));
+    };
+    const astUsesDist = (node) => {
+      if (!node) return false;
+      if (node.type === "call" && /^(normaldist|tdist|binomialdist|poissondist|uniformdist|expdist|chi2dist|chisqdist|pdf|cdf|inversecdf)$/i.test(node.name)) return true;
+      return astUsesDist(node.left) || astUsesDist(node.right) || astUsesDist(node.arg) ||
+        (Array.isArray(node.args) && node.args.some(astUsesDist));
+    };
+
     // Pass 5: Build render entries, numeric results, symbolic derivatives, regressions, missing sliders.
     for (const { item, parsed } of parsedList) {
       const info = { kind: parsed.kind, parsed, result: null, missingSliders: [], regression: null, derivHint: null, error: null };
+
+      // Enforce Test Mode restriction checkboxes across ALL expression forms (no bypasses!).
+      if (lockdown.active) {
+        if (lockdown.restrictions.calculus) {
+          const calcHit = parsed.kind === "integral_area" ||
+            [parsed.ast, parsed.bodyAst, parsed.lhsAst, parsed.rhsAst, parsed.xAst, parsed.yAst].some(astUsesCalculus);
+          if (calcHit) {
+            info.error = "Calculus disabled during Test Mode";
+            byId[item.id] = info;
+            continue;
+          }
+        }
+        if (lockdown.restrictions.dist) {
+          const distHit = [parsed.ast, parsed.bodyAst, parsed.lhsAst, parsed.rhsAst].some(astUsesDist);
+          if (distHit) {
+            info.error = "Distributions disabled during Test Mode";
+            byId[item.id] = info;
+            continue;
+          }
+        }
+      }
 
       try {
         if (parsed.kind === "var_assign") {
@@ -1562,10 +1600,13 @@
       if (item.type === "table") {
         gutter.classList.add("table-gutter");
 
+        const regLocked = lockdown.active && lockdown.restrictions.regression;
         const regBtn = document.createElement("button");
         regBtn.type = "button";
-        regBtn.className = "gutter-reg-btn" + (item.tableRegression ? " active" : "");
-        regBtn.title = item.tableRegression ? "Remove regression" : "Add regression";
+        regBtn.className = "gutter-reg-btn" + (item.tableRegression && !regLocked ? " active" : "");
+        regBtn.disabled = regLocked;
+        regBtn.title = regLocked ? "Regressions disabled during Test Mode" : (item.tableRegression ? "Remove regression" : "Add regression");
+        regBtn.style.opacity = regLocked ? "0.35" : "";
         regBtn.setAttribute("aria-label", regBtn.title);
         regBtn.innerHTML =
           `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">` +
@@ -1575,6 +1616,7 @@
           `</svg>`;
         regBtn.onclick = (e) => {
           e.stopPropagation();
+          if (lockdown.active && lockdown.restrictions.regression) return;
           pushUndo();
           if (item.tableRegression) {
             item.tableRegression = "";
@@ -3615,7 +3657,21 @@
         recomputeAll();
         renderExpressionList();
         if (created.type === "expr") {
-          focusExprInput(created.id);
+          if (kind === "integral") {
+            const ed = editorsById.get(created.id);
+            if (ed && ed.root.items[0] && ed.root.items[0].t === "int") {
+              ed.stack = [
+                { node: ed.root, key: "items" },
+                { node: ed.root.items[0], key: "lo", parentIdx: 0 },
+              ];
+              ed.pos = 0;
+              ed.focus();
+            } else {
+              focusExprInput(created.id);
+            }
+          } else {
+            focusExprInput(created.id);
+          }
         } else if (created.type === "table") {
           const firstCell = document.querySelector(`[data-cell="${created.id}_x_0"]`);
           if (firstCell) firstCell.focus();
@@ -4083,10 +4139,31 @@
 
   graphTitleEl.oninput = saveToStorage;
 
-  // Responsive canvas sizing
+  // Responsive canvas sizing (preserves 1:1 square aspect ratio on resize!)
+  let prevPaneW = 0;
+  let prevPaneH = 0;
   const ro = new ResizeObserver(() => {
     const rect = graphPaneEl.getBoundingClientRect();
-    renderer.resize(rect.width, rect.height);
+    const w = Math.max(1, rect.width);
+    const h = Math.max(1, rect.height);
+    if (
+      prevPaneW > 0 && prevPaneH > 0 &&
+      (Math.abs(w - prevPaneW) > 1 || Math.abs(h - prevPaneH) > 1) &&
+      renderer.options.xScale !== "log" &&
+      renderer.options.yScale !== "log" &&
+      !renderer.options.lockViewport
+    ) {
+      const vp = renderer.viewport;
+      const cy = (vp.yMin + vp.yMax) / 2;
+      const xSpan = vp.xMax - vp.xMin;
+      const desiredYSpan = xSpan * (h / w);
+      vp.yMin = cy - desiredYSpan / 2;
+      vp.yMax = cy + desiredYSpan / 2;
+      syncBoundsInputs();
+    }
+    prevPaneW = w;
+    prevPaneH = h;
+    renderer.resize(w, h);
     requestDraw();
   });
   ro.observe(graphPaneEl);
