@@ -4,16 +4,25 @@
 
 # Varsna
 
-**A sleek, Desmos-inspired graphing calculator built for classrooms — works globally online *and* 100% offline.**
+**A free, open-source, offline-first graphing calculator inspired by Desmos — built for students, AP Calculus, and classrooms.**
 
-[![Try Varsna Live](https://img.shields.io/badge/Try_Varsna_Live-Open_App-2f72dc?style=for-the-badge)](https://varsna.onrender.com)
+[![Try Varsna Live](https://img.shields.io/badge/Try_Varsna_Live-Open_App-2f72dc?style=for-the-badge)](https://sunmoon67.github.io/Varsna/)
 [![Offline PWA](https://img.shields.io/badge/Works_Offline-PWA-22c55e?style=for-the-badge)](#offline-mode)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-f59e0b?style=for-the-badge)](#project-structure)
 [![License: MIT](https://img.shields.io/badge/License-MIT-8b5cf6?style=for-the-badge)](LICENSE)
 
-*One link for students, teachers, and solo practice — on Chromebooks, iPads, Windows, Mac, and phones.*
+*No account, no login, no ads, zero external CDNs — runs on Chromebooks, iPads, Windows, Mac, and phones.*
 
 </div>
+
+---
+
+## Live Links
+
+- **Primary App (Fast, Always-On):** [https://sunmoon67.github.io/Varsna/](https://sunmoon67.github.io/Varsna/)
+  - Direct Calculator: [calc.html](https://sunmoon67.github.io/Varsna/calc.html)
+  - Teacher Dashboard: [teacher.html](https://sunmoon67.github.io/Varsna/teacher.html)
+- **Backend / Mirror (Render):** [https://varsna.onrender.com/](https://varsna.onrender.com/) *(also powers live online classroom sessions)*
 
 ---
 
@@ -22,107 +31,57 @@
 | Feature | Varsna |
 | --- | :---: |
 | **Works 100% offline** after one visit (Service Worker PWA) | Yes |
-| **Single universal website** for Students, Teachers & Practice | Yes |
-| **All 9 regression models** + residuals & `R²` / `RMSE` | Yes |
-| **Live Teacher Dashboard** with Join Codes & Focus-Lost alerts | Yes |
-| **Refresh-proof Test Lockdown Mode** + 6-digit Unlock Code | Yes |
-| **Desmos-style typing shortcuts** (`int`, `sum`, `prod`, `table`, `pi`, `sqrt`) | Yes |
-| **Zero external libraries / CDNs** (100% self-contained) | Yes |
-| **Free & open-source (MIT)** | Yes |
+| **Live visual MathEditor** (`^`, `_`, stacked `/`, stretching `√`, ghost `)`, `∫`, `d/dx`, `logₐ`) | Yes |
+| **AP Calculus AB/BC support** (symbolic derivs, corner `undefined`, polar `θ`, improper `∫`) | Yes |
+| **Braille Mode** (Nemeth & UEB Unicode Braille + Six-Key Perkins input) | Yes |
+| **Complex Mode** (`i² = -1`, `√−4 = 2i`, complex point plotting) & **Logarithmic X/Y axes** | Yes |
+| **Open-grid Tables & all 9 regression models** embedded in place + residual plots | Yes |
+| **Image Tracing** (open PNG/JPEG/WebP/GIF/SVG, drag/resize/rotate on canvas) | Yes |
+| **100% Offline Classroom Test Lockdown** (`VRS-…` codes + Turn-In Receipts) | Yes |
+| **Live Teacher Dashboard** with Join Codes, Focus-Lost alerts & remote Unlock | Yes |
+| **Zero external libraries / CDNs**, `eval`-free, **MIT open-source** | Yes |
 
 ---
 
-## Live Links
+## Key Features
 
-- **Main Homepage (Choose Student, Teacher, or Practice):** [https://varsna.onrender.com](https://varsna.onrender.com) *(or [backup mirror](https://offlinegraph-teacher.onrender.com))*
-- **Direct Graphing Calculator:** `/student`
-- **Direct Teacher Dashboard:** `/teacher`
-- **Health Check:** `/health`
+### Live Visual Math Editor & Keypad
+- Raised superscripts (`^`), lowered subscripts (`_`, plus automatic subscripts like `x₁`, `y₁`, `L₁`), stacked fractions (`/`), stretching square roots (`sqrt`, `√`), visual `logₐ(x)`, Leibniz derivatives (`d/dx`), and definite integrals with stacked bound slots (`∫`).
+- **Ghost auto-closing brackets**: unclosed `)`, `]`, `}` appear in light grey and evaluate live immediately; press `Tab` or `→` to solidify.
+- **Instant shortcuts**: `table`, `note`, `folder`, `int`, `sqrt`, `pi`, `theta`, `tau`, `inf`/`infinity`, `<=`, `>=`, `!=`.
+- **Full Desmos-style bottom keypad** (`123` + `ABC` + strictly Graphing Calculator `functions` drawer) and **upright operator names** (`mean`, `median`, `stdev`, `sin`, `cos`, `log`, etc.) while variables stay italic.
+- **Decimal-to-fraction toggle** (`a/b`) beside numeric answers.
 
-> *(On Render's free tier, the server sleeps after ~15 minutes of inactivity and wakes in ~20–30s on the first visit. After loading once, the calculator itself runs instantaneously offline!)*
+### AP Calculus & Graphing Engine
+- **Explicit, implicit, parametric & polar (`r = f(θ)`)** curves, piecewise definitions, compound inequalities (`0 < x < 3`, `0 < y < 3`), step functions (`floor`, `ceil` with clean breaks), and odd roots over negative numbers (`(-8)^(1/3) = -2`).
+- **Exact symbolic derivatives** (`f'`, `f''`, `d/dx`) — correctly returning **`undefined`** at sharp corners like `|x|` at `x = 0`.
+- **Numerical definite & improper integrals** (`∫₁^∞ 1/x² dx = 1`, `∫₀^∞ e⁻ˣ dx = 1`, divergence detection for `∫₁^∞ 1/x dx`) and finite sums/products.
+- **Smart implicit multiplication** (`y = ax`, `y = mx + b`, `y = a(x + 1)`), animated sliders with live text sync, crisp `1:1` aspect ratio on resize, and adaptive Marching Squares for implicit curves.
 
----
+### Interactive Tables & All 9 Regression Models
+Clean open-grid tables (`x₁`, colored scatter-dot badge + `y₁`) with Enter-key row navigation, auto-row append, Zoom Fit, summary `Stats`, and an embedded regression card triggered by the left-gutter regression button:
+- **Linear** (`y₁ ~ m·x₁ + b`) · **Quadratic** · **Cubic** · **Quartic** · **Exponential** · **Logarithmic** · **Power** · **Logistic** · **Sinusoidal**
+- Live `EQUATION`, `R²` & `r`, `e₁` residual plot toggle, and a **1-click copy-to-expression** button right next to `EQUATION`.
 
-## Use It in 30 Seconds
+### Image Tracing & Accessibility
+- **Open button** loads PNG, JPEG, WebP, GIF, SVG, and BMP images directly onto the coordinate plane (alongside `.json` graphs). Click to select, drag to move, resize from 8 handles (aspect-locked corners or `Shift` free stretch), and rotate from the top handle.
+- **Desmos-style Graph Settings panel**: `A` | `A` Projector Mode, **Reverse contrast** (Dark Mode), **Braille Mode** (**Nemeth** & **UEB** Unicode Braille + optional **Six-Key Perkins** input `F/D/S/J/K/L`), Cartesian/Polar grids, Arrows, Axis Numbers, Minor Gridlines, custom `Step:`, **Linear / Logarithmic X & Y axes**, **Lock Viewport**, **Complex Mode**, and **Radians / Degrees**.
 
-### For Students
-1. Open the homepage and click **I'm a Student**.
-2. Enter your name and the teacher's **Join Code** (hyphens optional — `482-915` or `482915`).
-3. Click **Join Test & Start** to launch straight into the calculator in fullscreen lockdown mode.
-
-*(Just want to graph or study? Click **Open Calculator (Works Offline)** — no code needed!)*
-
-### For Teachers
-1. Open the homepage and click **I'm a Teacher**.
-2. Optionally set a custom **Unlock Code** and toggle feature restrictions (**Disable Regressions**, **Disable Calculus**, **Disable Distributions**).
-3. Click **Create Test Session** → share the **Join Code** with students and keep the **6-digit Unlock Code** secret.
-4. Watch your live roster update every 2 seconds: status (`Active`, `Idle`, `Focus Lost`, `Disconnected`, `Unlocked`), elapsed time, expression count, **Violations**, and **Last Event** — plus **Message**, **Broadcast to All**, and remote **Unlock / Unlock ALL**.
-
----
-
-## Full Math & Graphing Power
-
-### All 9 Regression Models (Table Dropdown + Manual `~` Syntax)
-1. **Linear Regression** — `y₁ ~ m*x₁ + b`
-2. **Quadratic Regression** — `y₁ ~ a*x₁² + b*x₁ + c`
-3. **Cubic Regression** — `y₁ ~ a*x₁³ + b*x₁² + c*x₁ + d`
-4. **Quartic Regression** — `y₁ ~ a*x₁⁴ + b*x₁³ + c*x₁² + d*x₁ + f`
-5. **Exponential Regression** — `y₁ ~ a*exp(b*x₁)`
-6. **Logarithmic Regression** — `y₁ ~ a*ln(x₁) + b`
-7. **Power Regression** — `y₁ ~ a*x₁ᵇ`
-8. **Logistic Regression** — `y₁ ~ L / (1 + exp(-k*(x₁ - x0)))`
-9. **Sinusoidal Regression** — `y₁ ~ a*sin(b*x₁ + c) + d`
-
-Each regression renders a clean Desmos-style card with an inline model dropdown, **`EQUATION`**, **`STATISTICS`** (`R²`, `r`, `RMSE`), and **`RESIDUALS`** (`e₁ [plot]` toggle).
-
-### Desmos-Style Typing Shortcuts & Autocomplete
-Just type naturally — Varsna converts and suggests as you go:
-- **`table`** → turns the row into an interactive `(x₁, y₁)` Table
-- **`note`** / **`folder`** → turns the row into a Note or Folder
-- **`int(`** → **`∫(`** *(shades exact positive/negative signed area!)*
-- **`sum(`** → **`∑(`**, **`prod(`** → **`∏(`**, **`sqrt(`** → **`√(`**
-- **`pi`** → **`π`**, **`theta`** → **`θ`**, **`tau`** → **`τ`**, **`inf`** → **`∞`**
-- **`<=`** → **`≤`**, **`>=`** → **`≥`**, **`!=`** → **`≠`**
-- **Subscripts:** `x_1`, `x₁`, and `x1` all work interchangeably — plus scalar tilde solving (`2*k ~ 10`).
-
-### Categorized `functions` Menu (Bottom Keypad)
-- **Trig, Inverse Trig & Hyperbolic:** `sin`, `cos`, `tan`, `csc`, `sec`, `cot`, `sin⁻¹`/`asin`… `acot`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`
-- **Stats & Visualizations:** `histogram`, `boxplot` (median + 1.5×IQR outliers), `dotplot`, `mean`, `median`, `stdev`, `stdevp`, `var`, `IQR`, `MAD`, `quantile`, `corr`, `cov`, `total`, `sort`, `unique`, `reverse`, `cumsum`, plus one-click Table **`Stats`** cards
-- **Probability Distributions & Inference:** `normaldist`, `tdist`, `binomialdist`, `poissondist`, `uniformdist`, `expdist`, `chi2dist` (with shaded probabilities!), `invnorm`, `invt`, `zscore`, `ztest`, `ttest`, `zinterval`, `tinterval`, `propztest`, `propzinterval`, `chi2gof`
-- **Matrices:** `[[...]]`, `identity`, `det`, `inv`, `transpose`, `rref`, `trace`, `dims`, `dot`, `cross`, matrix `+`, `-`, `*`, `A⁻¹`, `A^n`
-- **Number Theory & Geometry:** `gcd`, `lcm`, `mod`, `n!`, `nCr`, `nPr`, `isprime`, `factors`, `primefactors`, `distance`, `midpoint`, `slope`, `angle`, **`polygon`**, **`segment`**, **`circle`**, **`vector`**
-- **Calculus:** `deriv`, `f'(x)` / `f''(x)`, visual shaded **`∫`**, `∑`, `∏`
-
-### Butter-Smooth Graphing Canvas
-- **Momentum / inertia panning**, **cubic ease-out zoom animations**, **double-click zoom**, **Shift + Drag box-zoom**, and **touch pinch zoom**.
-- **Adaptive Marching Squares** for crisp implicit curves (like `(x² + y² - 1)³ - x²y³ = 0`).
-- **Auto-discovered key points** (roots, y-intercept, extrema, intersections) — hover or click to pin!
-- **Snap crosshairs** when tracing any curve + **draggable points** + **one-click `▦ Table` conversion**.
-- **Animated sliders** with speed (`0.5×`–`4×`) and loop modes (`⇄` bounce, `↻` repeat, `→|` once).
-- **Light / Dark / Projector themes**, **`π`-radians axis**, **Polar Grid**, **Radians / Degrees**, Undo/Redo, JSON Save/Open, PNG Export, and **Examples** gallery.
+### Classroom Test Lockdown Mode
+- **100% Offline Exam Codes (`VRS-…`)**: Pure-JS SHA-256 salted codes work with zero internet. Students unlock offline with the teacher's code and get a tamper-evident **Turn-In Receipt** (`CHK-…` checksum + timestamped violation log) that teachers can verify in the dashboard.
+- **Live Online Sessions**: Real-time teacher roster (`Active`, `Idle`, `Focus Lost`, `Disconnected`, `Unlocked`), elapsed timer, violation log, messaging, broadcasts, and remote Unlock / Unlock ALL.
+- **Enforced feature restrictions**: Disable Regressions (including table regressions), Disable Calculus (`f'`, `d/dx`, `∫`, `∑`, `∏`), and Disable Distributions (`pdf`, `cdf`, `inversecdf`, and distribution plots).
 
 ---
 
 ## Offline Mode
 
-- **Solo graphing & Offline Test Mode (Local PIN):** Visit once, then turn Wi-Fi completely off — everything runs locally via the Service Worker (`sw.js`).
-- **No-internet classroom monitoring:** Connect teacher and student devices to the **same local Wi-Fi router or hotspot** (internet not required) and run:
+- **Solo & Offline Exams:** Visit [https://sunmoon67.github.io/Varsna/](https://sunmoon67.github.io/Varsna/) once, then turn Wi-Fi off — everything stays cached locally via `sw.js`.
+- **No-internet LAN monitoring:** Run the zero-dependency Python server on a local router or hotspot:
   ```bash
   python3 teacher_server.py
   ```
   Then share the printed `http://<teacher-ip>:8787` URL.
-
-*(Browser note: websites detect tab switches, window blurs, fullscreen exits, and refreshes — and persist lockdown across reloads — but OS-level shortcuts like `Alt+Tab`/`⌘Q` can only be blocked by managed OS kiosk modes.)*
-
----
-
-## Self-Host in 1 Minute
-
-Deploy your own copy for free with `Dockerfile`, `render.yaml`, or `Procfile`:
-- **Render.com:** New + → Blueprint → connect this repo → **Apply**
-- **Fly.io / Railway / Cloud Run:** works out of the box with zero configuration!
-
-See [DEPLOY.md](DEPLOY.md) for full details.
 
 ---
 
@@ -130,12 +89,21 @@ See [DEPLOY.md](DEPLOY.md) for full details.
 
 | File | Purpose |
 | --- | --- |
-| `portal.html` | Unified Student / Teacher / Practice homepage with Kandinsky background & mascot logo |
-| `index.html`, `styles.css`, `app.js` | Desmos-style calculator, bottom keypad, floating `functions` menu, autocomplete & lockdown mode |
-| `math_engine.js` | Zero-dependency, `eval`-free parser, calculus, stats, inference, matrices, geometry & 9-model regression solver |
-| `graph_renderer.js` | High-DPI Canvas 2D renderer with inertia pan, Marching Squares, shaded integrals, charts & crosshairs |
-| `teacher_server.py`, `teacher.html` | Zero-dependency Python server & live Teacher Monitor Dashboard |
-| `sw.js`, `manifest.json`, `logo.jpg`, `bg.jpg` | Offline PWA support, custom mascot logo & original digitized artwork background |
+| `portal.html` | Unified Student / Teacher / Practice homepage with custom mascot logo & digitized artwork background |
+| `index.html`, `styles.css`, `app.js` | Graphing calculator UI, bottom keypad, Graph Settings popover, image controls, tables & lockdown controller |
+| `math_editor.js` | Zero-dependency MathQuill-style visual equation editor with ghost brackets, auto-subscripts & upright operator names |
+| `math_engine.js` | Zero-dependency, `eval`-free parser, complex arithmetic, symbolic differentiator, improper integrator & 9-model regression solver |
+| `graph_renderer.js` | High-DPI Canvas 2D renderer with log axes, polar/parametric/implicit plotting, image handles, key points & smooth pan/zoom |
+| `braille.js` | Nemeth & UEB Unicode Math Braille translator + Six-Key Perkins chord decoder |
+| `offline_exam.js` | Pure-JS SHA-256 offline exam code (`VRS-…`) & Turn-In Receipt checksum verifier |
+| `teacher_server.py`, `teacher.html` | Zero-dependency Python server & Teacher Monitor Dashboard |
+| `sw.js`, `manifest.json`, `logo.jpg`, `bg.jpg` | Offline PWA service worker, app manifest, mascot logo & background art |
+
+---
+
+## Self-Host in 1 Minute
+
+Works out of the box with `Dockerfile`, `render.yaml`, or `Procfile` on Render, Fly.io, Railway, or Cloud Run — or deploy as a static site via the `gh-pages` branch.
 
 ---
 
