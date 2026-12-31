@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Varsna — Free Offline Graphing Calculator &amp; Classroom Test Mode</title>
+  <meta name="description" content="Varsna is a free, Desmos-inspired graphing calculator that works online and 100% offline. Includes all 9 regressions, statistics, distributions, geometry, calculus, and classroom test lockdown mode." />
+  <meta name="keywords" content="Varsna, graphing calculator, offline graphing calculator, Desmos alternative, math calculator, regression calculator, statistics, calculus, classroom test mode" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://sunmoon67.github.io/Varsna/" />
+  <meta property="og:title" content="Varsna — Free Offline Graphing Calculator" />
+  <meta property="og:description" content="Graph functions, run all 9 regressions, explore stats &amp; calculus, and host live classroom tests — works online and offline." />
+  <meta property="og:image" content="https://sunmoon67.github.io/Varsna/logo.jpg" />
+  <meta property="og:url" content="https://sunmoon67.github.io/Varsna/" />
+  <meta property="og:site_name" content="Varsna" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Varsna — Free Offline Graphing Calculator" />
+  <meta name="twitter:description" content="A sleek, Desmos-inspired graphing calculator &amp; classroom test monitor that works offline." />
+  <meta name="twitter:image" content="https://sunmoon67.github.io/Varsna/logo.jpg" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "Varsna",
+    "url": "https://sunmoon67.github.io/Varsna/"
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Varsna",
+    "url": "https://sunmoon67.github.io/Varsna/",
+    "author": {
+      "@type": "Person",
+      "name": "Srivarshini Senthilnathan",
+      "alternateName": "sunmoon67",
+      "url": "https://github.com/sunmoon67"
+    },
+    "description": "Free Desmos-inspired graphing calculator with 9 regression models, statistics, probability distributions, geometry, calculus, offline PWA mode, and classroom test monitoring.",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "Any",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --card2:#162032; --border:#334155; --text:#f8fafc; --muted:#94a3b8; --blue:#38bdf8; --green:#22c55e; --red:#ef4444; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:url("bg.jpg") center/cover fixed no-repeat #efeeea; color:var(--text); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px 16px; position:relative; }
+    body::before { content:""; position:fixed; inset:0; background:rgba(15,23,42,0.18); backdrop-filter:blur(1.5px); pointer-events:none; z-index:0; }
+    .wrap { position:relative; z-index:1; width:100%; max-width:920px; display:flex; flex-direction:column; gap:24px; }
+    .hero { text-align:center; display:flex; flex-direction:column; align-items:center; gap:10px; background:rgba(15,23,42,0.82); backdrop-filter:blur(16px); border:1px solid rgba(255,255,255,0.16); border-radius:22px; padding:22px 28px; box-shadow:0 16px 40px rgba(0,0,0,0.28); align-self:center; max-width:600px; width:100%; }
+    .logo { width:92px; height:92px; border-radius:22px; overflow:hidden; display:flex; align-items:center; justify-content:center; box-shadow:0 14px 36px rgba(14,165,233,0.35); border:2px solid rgba(255,255,255,0.18); }
+    .logo img { width:100%; height:100%; object-fit:cover; display:block; }
+    h1 { margin:0; font-size:34px; letter-spacing:-0.02em; color:#f8fafc; }
+    .sub { margin:0; color:#cbd5e1; font-size:15px; max-width:520px; line-height:1.5; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+    @media (max-width:720px) { .grid { grid-template-columns:1fr; } }
+    .card { background:rgba(15,23,42,0.86); backdrop-filter:blur(18px); border:1px solid rgba(255,255,255,0.16); border-radius:18px; padding:24px; display:flex; flex-direction:column; gap:12px; box-shadow:0 16px 40px rgba(0,0,0,0.32); }
+    .card h2 { margin:0; font-size:21px; display:flex; align-items:center; gap:9px; }
+    .card p { margin:0; color:var(--muted); font-size:13.5px; line-height:1.45; }
+    .tag { font-size:10px; font-weight:800; letter-spacing:0.06em; padding:3px 8px; border-radius:99px; text-transform:uppercase; }
+    .tag.student { background:rgba(56,189,248,0.2); color:#7dd3fc; }
+    .tag.teacher { background:rgba(34,197,94,0.2); color:#4ade80; }
+    label { display:flex; flex-direction:column; gap:5px; font-size:12px; font-weight:600; color:var(--muted); }
+    input[type="text"], input[type="password"] { height:42px; padding:0 12px; border-radius:10px; border:1px solid var(--border); background:#0b1120; color:var(--text); font-size:15px; outline:none; }
+    input:focus { border-color:var(--blue); }
+    .code-input { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:0.12em; font-size:18px; text-align:center; font-weight:700; }
+    button, .link-btn { height:44px; border:none; border-radius:11px; font-size:15px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; text-decoration:none; transition:filter 0.12s, transform 0.08s; }
+    button:hover, .link-btn:hover { filter:brightness(1.08); }
+    button:active { transform:scale(0.99); }
+    .btn-blue { background:var(--blue); color:#0b1120; }
+    .btn-green { background:var(--green); color:#052e16; }
+    .btn-ghost { background:var(--card2); border:1px solid var(--border); color:var(--text); padding:0 18px; height:40px; font-size:13.5px; }
+    .err { color:#f87171; font-size:12.5px; min-height:18px; font-weight:600; }
+    .chk-row { display:flex; flex-wrap:wrap; gap:10px; font-size:12.5px; color:var(--text); }
+    .chk-row label { flex-direction:row; align-items:center; gap:6px; color:var(--text); font-weight:500; cursor:pointer; }
+    .bottom-bar { display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; }
+    .note { text-align:center; font-size:12px; color:#e2e8f0; max-width:680px; margin:0 auto; line-height:1.5; background:rgba(15,23,42,0.74); backdrop-filter:blur(10px); padding:10px 16px; border-radius:12px; border:1px solid rgba(255,255,255,0.12); }
+    .resume-banner { background:rgba(239,68,68,0.18); border:1px solid rgba(248,113,113,0.45); color:#fecaca; padding:12px 16px; border-radius:12px; display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:13.5px; }
+    .hidden { display:none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div class="logo">
+        <img src="logo.jpg" alt="Varsna mascot logo" />
+      </div>
+      <h1>Varsna</h1>
+      <p class="sub">One website for graphing, regressions, stats, and classroom tests. Choose your role below to start.</p>
+    </div>
+
+    <div id="resume-student" class="resume-banner hidden">
+      <span><strong>Active test session detected!</strong> You must return to your locked exam.</span>
+      <a class="link-btn btn-blue" href="./calc.html" style="padding:0 16px;height:36px;font-size:13px;">Return to Test</a>
+    </div>
+
+    <div id="resume-teacher" class="resume-banner hidden" style="background:rgba(34,197,94,0.16);border-color:rgba(74,222,128,0.45);color:#bbf7d0;">
+      <span><strong>Active teacher session (<span id="resume-code"></span>)!</strong> Jump back to your live monitor.</span>
+      <a class="link-btn btn-green" href="./teacher.html" style="padding:0 16px;height:36px;font-size:13px;">Open Dashboard</a>
+    </div>
+
+    <div class="grid">
+      <!-- STUDENT CARD -->
+      <section class="card">
+        <h2>I'm a Student <span class="tag student">Join Test</span></h2>
+        <p>Enter your name and either a Live Join Code (<code>482-915</code>) or an Offline Exam Code (<code>VRS-…</code>). Works online and 100% offline!</p>
+        <label>Your Name
+          <input id="s-name" type="text" placeholder="e.g. Alex Rivera" maxlength="60" />
+        </label>
+        <label>Join Code or Offline Exam Code
+          <input id="s-code" class="code-input" type="text" placeholder="482-915 or VRS-0K9PR-A4F81C" maxlength="24" />
+        </label>
+        <div id="s-err" class="err"></div>
+        <button id="btn-student-join" class="btn-blue">Join Test &amp; Start</button>
+      </section>
+
+      <!-- TEACHER CARD -->
+      <section class="card">
+        <h2>I'm a Teacher <span class="tag teacher">Host &amp; Monitor</span></h2>
+        <p>Create a Live Session when online, or an <strong>Offline Exam Code</strong> (no internet or server needed!) with your secret Unlock Code.</p>
+        <label>Custom Unlock Code (optional, min 4 chars)
+          <input id="t-unlock" type="text" placeholder="Leave blank for random 6-digit code" maxlength="20" />
+        </label>
+        <div class="chk-row">
+          <label><input type="checkbox" id="t-reg" /> Disable Regressions</label>
+          <label><input type="checkbox" id="t-calc" /> Disable Calculus</label>
+          <label><input type="checkbox" id="t-dist" /> Disable Distributions</label>
+        </div>
+        <div id="t-err" class="err"></div>
+        <button id="btn-teacher-create" class="btn-green">Create Test Session</button>
+        <button id="btn-teacher-offline" class="btn-ghost" style="height:38px;font-size:13px;">Create Offline Exam Code (No Internet)</button>
+      </section>
+    </div>
+
+    <div class="bottom-bar">
+      <a class="link-btn btn-ghost" href="./calc.html">Open Calculator (Works Offline)</a>
+    </div>
+
+    <div id="offline-status" class="note hidden" style="background:rgba(34,197,94,0.16);border:1px solid rgba(74,222,128,0.45);color:#bbf7d0;padding:10px 14px;border-radius:10px;">
+      <strong>Offline Ready!</strong> Create an <strong>Offline Exam Code (<code>VRS-…</code>)</strong> with zero internet or server. Students enter it to lock in with your restrictions, can only exit with your secret Unlock Code, and get a tamper-evident Turn-In Receipt.
+    </div>
+
+    <p class="note">
+      <strong>Test Lockdown Mode:</strong> Leaving fullscreen, switching tabs, or refreshing immediately locks the screen behind a warning wall, logs a timestamped violation, and persists across page refreshes until unlocked.
+    </p>
+  </div>
+
+  <script src="offline_exam.js"></script>
+  <script>
+    const TEACHER_KEY = "varsna_teacher_session_v1";
+    const STUDENT_KEY = "varsna_student_session_v1";
+    const $ = (id) => document.getElementById(id);
+
+    function syncNetStatus() {
+      const box = $("offline-status");
+      if (box) box.classList.toggle("hidden", navigator.onLine);
+    }
+    window.addEventListener("online", syncNetStatus);
+    window.addEventListener("offline", syncNetStatus);
+    syncNetStatus();
+
+    // Show quick resume banners if an active session is stored in this browser.
+    try {
+      const s = JSON.parse(localStorage.getItem(STUDENT_KEY) || "null");
+      if (s && s.active && (s.examCode || s.localPin || (s.studentId && s.joinCode))) {
+        $("resume-student").classList.remove("hidden");
+      }
+      const t = JSON.parse(localStorage.getItem(TEACHER_KEY) || "null");
+      if (t && (t.examCode || (t.joinCode && t.teacherToken))) {
+        $("resume-code").textContent = t.mode === "offline" ? t.examCode : (t.joinCode || t.examCode);
+        $("resume-teacher").classList.remove("hidden");
+      }
+    } catch (_) {}
+
+    function startOfflineExamStudent(name, rawCode) {
+      const parsed = window.OfflineExam.parseExamCode(rawCode);
+      if (!parsed) {
+        $("s-err").textContent = "Invalid Offline Exam Code. Check format (e.g. VRS-0K9PR-A4F81C).";
+        return;
+      }
+      const studentId = "off_" + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem(STUDENT_KEY, JSON.stringify({
+        active: true,
+        mode: "offline",
+        studentName: name,
+        studentId,
+        examCode: parsed.normalized,
+        restrictions: parsed.restrictions,
+        startTime: Date.now(),
+        focusLostCount: 0,
+        violationLog: [],
+        hasEntered: false,
+      }));
+      location.href = "./calc.html";
+    }
+
+    function createOfflineTeacherSession() {
+      const customUnlock = $("t-unlock").value.trim();
+      if (customUnlock && customUnlock.length < 4) {
+        $("t-err").textContent = "Unlock Code must be at least 4 characters (or leave blank).";
+        return;
+      }
+      if (!window.OfflineExam || typeof window.OfflineExam.generateExamCode !== "function") {
+        $("t-err").textContent = "Offline module not loaded yet — refresh once online (⌘+Shift+R) and try again.";
+        return;
+      }
+      try {
+        const restrictions = {
+          regression: $("t-reg").checked,
+          calculus: $("t-calc").checked,
+          dist: $("t-dist").checked,
+        };
+        const exam = window.OfflineExam.generateExamCode({ unlockCode: customUnlock, restrictions });
+        localStorage.setItem(TEACHER_KEY, JSON.stringify({
+          mode: "offline",
+          examCode: exam.examCode,
+          unlockCode: exam.unlockCode,
+          restrictions: exam.restrictions,
+          joinCode: "",
+          teacherToken: "",
+          createdAt: Date.now(),
+        }));
+        location.href = "./teacher.html";
+      } catch (err) {
+        $("t-err").textContent = "Could not create offline exam: " + (err && err.message ? err.message : "unknown error");
+      }
+    }
+
+    $("btn-student-join").onclick = async () => {
+      const name = $("s-name").value.trim() || "Student";
+      const joinCode = $("s-code").value.trim();
+      $("s-err").textContent = "";
+      if (!joinCode) { $("s-err").textContent = "Please enter the Join Code or Offline Exam Code from your teacher."; return; }
+
+      // Offline Exam Code (VRS-...) works 100% offline with zero server!
+      if (window.OfflineExam && window.OfflineExam.isExamCode(joinCode)) {
+        startOfflineExamStudent(name, joinCode);
+        return;
+      }
+
+      try {
+        const res = await fetch("https://varsna.onrender.com/api/join", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, joinCode }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.studentId) {
+          $("s-err").textContent = data.error || "Could not find that Join Code.";
+          return;
+        }
+        const digits = joinCode.replace(/\D/g, "");
+        const normalized = digits.length === 6 ? `${digits.slice(0,3)}-${digits.slice(3)}` : joinCode;
+        localStorage.setItem(STUDENT_KEY, JSON.stringify({
+          active: true,
+          mode: "teacher",
+          studentName: name,
+          studentId: data.studentId,
+          serverUrl: "https://varsna.onrender.com",
+          joinCode: normalized,
+          unlockSalt: data.unlockSalt || "",
+          unlockTag: data.unlockTag || "",
+          restrictions: data.restrictions || {},
+          startTime: Date.now(),
+          focusLostCount: 0,
+          violationLog: [],
+          hasEntered: false,
+        }));
+        location.href = "./calc.html";
+      } catch (_) {
+        $("s-err").textContent = "No server connection — ask your teacher for an Offline Exam Code (starts with VRS-) to test 100% offline!";
+      }
+    };
+
+    $("s-code").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") $("btn-student-join").click();
+    });
+
+    $("btn-teacher-offline").onclick = () => {
+      $("t-err").textContent = "";
+      createOfflineTeacherSession();
+    };
+
+    $("btn-teacher-create").onclick = async () => {
+      $("t-err").textContent = "";
+      const unlockInput = $("t-unlock").value.trim();
+      if (unlockInput && unlockInput.length < 4) {
+        $("t-err").textContent = "Unlock Code must be at least 4 characters (or leave blank).";
+        return;
+      }
+      const restrictions = {
+        regression: $("t-reg").checked,
+        calculus: $("t-calc").checked,
+        dist: $("t-dist").checked,
+      };
+      if (!navigator.onLine) {
+        createOfflineTeacherSession();
+        return;
+      }
+      try {
+        const res = await fetch("https://varsna.onrender.com/api/session/create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ unlockCode: unlockInput, restrictions }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.joinCode) {
+          $("t-err").textContent = data.error || "Could not create session.";
+          return;
+        }
+        // Also generate a matching Offline Exam Code backup for any student without Wi-Fi.
+        const backup = window.OfflineExam.generateExamCode({ unlockCode: data.unlockCode, restrictions: data.restrictions || restrictions });
+        localStorage.setItem(TEACHER_KEY, JSON.stringify({
+          mode: "live",
+          joinCode: data.joinCode,
+          examCode: backup.examCode,
+          unlockCode: data.unlockCode,
+          teacherToken: data.teacherToken,
+          restrictions: data.restrictions || restrictions,
+          createdAt: Date.now(),
+        }));
+        location.href = "./teacher.html";
+      } catch (_) {
+        // Auto-fallback to Offline Exam Mode so teachers can ALWAYS start a test!
+        createOfflineTeacherSession();
+      }
+    };
+
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>
