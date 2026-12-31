@@ -4186,7 +4186,18 @@
   } catch (_) {}
 
   if (!loaded) {
-    loadPreset(PRESETS[0]);
+    graphTitleEl.value = "Untitled Graph";
+    const starter = makeItem({ type: "expr", expr: "" });
+    items = [starter];
+    focusedItemId = starter.id;
+    const w = Math.max(1, initialRect.width || 800);
+    const h = Math.max(1, initialRect.height || 600);
+    const desiredYSpan = 20 * (h / w);
+    renderer.viewport = { xMin: -10, xMax: 10, yMin: -desiredYSpan / 2, yMax: desiredYSpan / 2 };
+    syncBoundsInputs();
+    recomputeAll();
+    renderExpressionList();
+    requestDraw();
     undoStack.length = 0;
   }
   updateUndoRedoButtons();
